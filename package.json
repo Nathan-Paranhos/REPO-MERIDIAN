@@ -1,0 +1,30 @@
+{
+  "name": "repomeridian",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "engines": { "node": ">=22.12.0" },
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "web": "vite",
+    "build": "tsc --noEmit && vite build && dotnet build server/RepoMeridian.csproj",
+    "test": "node --test tests/analyzer.test.mjs tests/api.test.mjs && dotnet run --project tests/RepoMeridian.CSharpChecks",
+    "test:browser": "node --test tests/browser.test.mjs",
+    "test:sentinel": "node scripts/verify-sentinel.mjs",
+    "start": "dotnet run --project server/RepoMeridian.csproj --no-build -- --urls http://127.0.0.1:5098"
+  },
+  "dependencies": {
+    "@dagrejs/dagre": "^2.0.0",
+    "@xyflow/react": "^12.10.0",
+    "lucide-react": "^0.577.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "typescript": "~5.9.3"
+  },
+  "devDependencies": {
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "playwright": "^1.65.1",
+    "vite": "^7.3.0"
+  }
+}

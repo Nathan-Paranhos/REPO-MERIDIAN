@@ -1,0 +1,75 @@
+# RepoMeridian
+
+Canvas local de arquitetura em modo leitura para repositórios públicos do GitHub. Importe uma branch, navegue por **Fluxo**, **Topologia** ou **Lista** e confira cada relação no arquivo e nas linhas do commit importado. O mapa funciona sem chave de IA e sem chat.
+
+[Arquitetura técnica](docs/arquitetura.md) · [Validação com SentinelMCP e capturas](docs/validacao-sentinelmcp.md)
+
+![Fluxo do SentinelMCP com a rota MCP, o handler e as evidências no SHA importado](docs/images/01-sentinelmcp-fluxo.png)
+
+## Subir localmente
+
+Use Node.js 22.12 ou posterior, npm e SDK .NET 9.
+
+~~~sh
+npm ci
+npm run dev
+~~~
+
+Abra [127.0.0.1:5173](http://127.0.0.1:5173). O comando inicia a interface Vite e a API local na porta 5098. Use `npm.cmd` no PowerShell se a política de execução bloquear `npm.ps1`.
+
+Para servir a interface compilada pela própria API, execute os comandos abaixo.
+
+~~~sh
+npm run build
+npm start
+~~~
+
+Abra [127.0.0.1:5098](http://127.0.0.1:5098). O estado local fica em `.local/meridian.db`. Use `Meridian__Database` para apontar para outro arquivo SQLite.
+
+### PostgreSQL
+
+A API cria as tabelas de snapshots, fila de importação e outbox ao iniciar. Para usar PostgreSQL local, execute `docker compose up -d postgres` ou use uma instância local com um banco vazio. Configure a conexão antes de iniciar o app.
+
+~~~powershell
+$env:ConnectionStrings__Meridian = 'Host=127.0.0.1;Port=54329;Database=meridian;Username=meridian;Password=meridian-local'
+npm run dev
+~~~
+
+Em shells POSIX, use `export ConnectionStrings__Meridian='…'`. As credenciais do Compose são para execução local com a porta vinculada à interface de loopback.
+
+## Usar e conferir
+
+1. Em **GitHub público**, informe `https://github.com/Nathan-Paranhos/SentinelMCP` e `main`. Clique em **Importar e abrir canvas**.
+2. Selecione um nó e uma conexão. O painel mostra origem e destino quando aplicável, SHA, caminho, linhas, estado e link no GitHub. Alterne **Fluxo**, **Topologia** e **Lista** pelo seletor de vistas.
+3. Para reproduzir uma divergência, abra **Nova importação**, selecione **Demonstração local** e importe `main`. Abra **POST /orders · Status HTTP**. O README documenta `201` e um retorno explícito do handler usa `202`. A comparação é marcada como inferência estática e as duas fontes são exibidas.
+4. Com um snapshot aberto, tente uma URL malformada ou uma branch ausente. A falha aparece no formulário e o mapa anterior continua aberto. O link **Abrir trecho fixo** da demonstração aponta para o identificador local do snapshot e da evidência.
+
+O provedor público consulta a API do GitHub e baixa arquivos da árvore pelo SHA em `raw.githubusercontent.com`. A demonstração calcula um commit Git determinístico dos arquivos locais e segue o mesmo pipeline de seleção, análise e validação. O serviço compara os bytes baixados com os hashes dos blobs antes de gerar referências. Os arquivos importados entram no analisador como texto. O serviço não executa código, comandos de projeto, ferramentas de build ou plugins do repositório.
+
+O fluxo reconhece rotas Express literais, condições de `if` e chamadas estáticas em TS/TSX. Em C#, mostra rotas Minimal API do ASP.NET Core, handlers e chamadas a métodos resolvidos, além de classes e interfaces na topologia. O Markdown fornece evidência documental. A comparação automática de status HTTP cobre tabelas do README e handlers Express compatíveis. O diagrama mostra até 16 nós por vez. Use **Filtrar mapa** e **Lista** para percorrer o recorte completo. O canvas informa os limites e as exclusões por snapshot.
+
+A API é para um workspace local. O worker usa a fila durável e grava o snapshot e o evento de conclusão na mesma transação. O outbox registra os eventos localmente. Indexação híbrida, BYOK, acesso privado, dicas, chat, edição e PR ficam para entregas posteriores.
+
+## Testar
+
+~~~sh
+npm run build
+npm test
+npx playwright install chromium
+npm run test:browser
+~~~
+
+Os testes de API usam SQLite temporário. Os testes C# verificam a resolução estática com fontes de teste em memória. Para exercitar a interface, o Playwright usa Chromium por padrão. Defina `MERIDIAN_TEST_BROWSER=chrome` para usar o Chrome instalado e `MERIDIAN_TEST_GITHUB=1` para incluir o repositório público de regressão. Para repetir os testes de API em PostgreSQL, aponte `MERIDIAN_TEST_POSTGRES` para um banco temporário vazio.
+
+Com `npm run dev` em execução, rode `npm run test:sentinel` para importar o SentinelMCP pelo formulário, conferir o caminho de `/mcp`, a conexão de topologia e a preservação do snapshot em caso de branch ausente. Consulte os [passos para gerar novas capturas](docs/validacao-sentinelmcp.md).
+
+## Arquivos principais
+
+| Caminho | Responsabilidade |
+| --- | --- |
+| [web/main.tsx](web/main.tsx), [web/Canvas.tsx](web/Canvas.tsx), [web/Inspector.tsx](web/Inspector.tsx) | Importação, navegação e conferência de evidências |
+| [server/SourceReader.cs](server/SourceReader.cs), [server/ImportWorker.cs](server/ImportWorker.cs) | Resolução e leitura no SHA, análise e validação |
+| [server/ImportStore.cs](server/ImportStore.cs) | Persistência, fila, leases e transações |
+| [analyzer/analyze.mjs](analyzer/analyze.mjs), [fixtures/orders](fixtures/orders) | Análise estática e fontes da demonstração |
+| [server/CSharpAnalyzer.cs](server/CSharpAnalyzer.cs) | Análise estática C# e rotas ASP.NET Core |
+| [public/marca](public/marca), [tests](tests) | Marca aprovada e cenários de validação |

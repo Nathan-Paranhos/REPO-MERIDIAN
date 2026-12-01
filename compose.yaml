@@ -1,0 +1,13 @@
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: meridian
+      POSTGRES_PASSWORD: meridian-local
+      POSTGRES_DB: meridian
+    ports:
+      - "127.0.0.1:54329:5432"
+    volumes:
+      - meridian-pg:/var/lib/postgresql/data
+volumes:
+  meridian-pg:

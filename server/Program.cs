@@ -1,0 +1,79 @@
+using System.Net;
+using RepoMeridian;
+
+var builder = WebApplication.CreateBuilder(args);
+var webRoot = Path.GetFullPath(Path.Combine(builder.Environment.ContentRootPath, "..", "dist"));
+if (Directory.Exists(webRoot)) builder.Environment.WebRootFileProvider = new Microsoft.Extensions.FileProviders.PhysicalFileProvider(webRoot);
+builder.WebHost.UseUrls(builder.Configuration["urls"] ?? "http://127.0.0.1:5098");
+builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = 16 * 1024);
+builder.Services.AddSingleton<ImportStore>();
+builder.Services.AddHttpClient<SourceReader>(client =>
+{
+    client.DefaultRequestHeaders.UserAgent.ParseAdd("RepoMeridian/0.1");
+    client.Timeout = TimeSpan.FromSeconds(20);
+}).ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+{
+    AllowAutoRedirect = false, AutomaticDecompression = DecompressionMethods.All, ConnectTimeout = TimeSpan.FromSeconds(8)
+});
+builder.Services.AddHostedService<ImportWorker>();
+
+var app = builder.Build();
+await app.Services.GetRequiredService<ImportStore>().Initialize(CancellationToken.None);
+app.Use(async (context, next) =>
+{
+    context.Response.Headers["X-Content-Type-Options"] = "nosniff";
+    context.Response.Headers["Referrer-Policy"] = "no-referrer";
+    if (context.Request.Path.StartsWithSegments("/api")) context.Response.Headers.CacheControl = "no-store";
+    await next();
+});
+if (Directory.Exists(webRoot))
+{
+    var files = app.Environment.WebRootFileProvider;
+    app.UseDefaultFiles(new DefaultFilesOptions { FileProvider = files });
+    app.UseStaticFiles(new StaticFileOptions { FileProvider = files });
+}
+
+app.MapPost("/api/imports", async (HttpContext context, ImportRequest data, ImportStore store, CancellationToken ct) =>
+{
+    if (context.Request.Headers["X-RepoMeridian"] != "1")
+        return Results.Json(new { code = "client_required", error = "Use o formulário de importação do RepoMeridian." }, statusCode: 403);
+    try
+    {
+        var job = await store.Enqueue(ImportInput.Validate(data), ct);
+        return Results.Accepted($"/api/imports/{job.Id}", Job(job));
+    }
+    catch (ImportProblem problem)
+    {
+        return Results.Json(new { code = problem.Code, error = problem.Message },
+            statusCode: problem.Code == "import_in_progress" ? 409 : 400);
+    }
+});
+app.MapGet("/api/imports/{id}", async (string id, ImportStore store, CancellationToken ct) =>
+    await store.GetJob(id, ct) is { } job ? Results.Ok(Job(job)) : Missing("import_missing", "Importação não encontrada."));
+app.MapGet("/api/snapshots/latest", async (ImportStore store, CancellationToken ct) =>
+    await store.Latest(ct) is { } snapshot ? Results.Json(Canvas(snapshot)) : Results.Text("null", "application/json"));
+app.MapGet("/api/snapshots/{id}", async (string id, ImportStore store, CancellationToken ct) =>
+    await store.GetSnapshot(id, ct) is { } snapshot ? Results.Ok(Canvas(snapshot)) : Missing("snapshot_missing", "Snapshot não encontrado."));
+app.MapGet("/api/snapshots/{id}/evidence/{key}", async (string id, string key, ImportStore store, CancellationToken ct) =>
+    await store.GetSnapshot(id, ct) is { } snapshot && snapshot.Evidence.TryGetValue(key, out var evidence)
+        ? Results.Ok(evidence)
+        : Missing("evidence_missing", "Evidência inexistente neste snapshot."));
+app.Run();
+
+static object Job(ImportJob job) => new
+{
+    job.Id, job.Status, job.Stage, job.Sha, job.Done, job.Total, job.SnapshotId, job.ErrorCode, job.Error,
+    job.Target.Repository, job.Target.Branch, job.Target.Mode
+};
+
+static object Canvas(Snapshot snapshot) => new
+{
+    snapshot.Id, snapshot.Mode, snapshot.Repository, snapshot.Branch, snapshot.Url, snapshot.Sha, snapshot.ImportedAt,
+    snapshot.Flow, snapshot.Topology, snapshot.Divergences, snapshot.Inventory, snapshot.Coverage,
+    Evidence = snapshot.Evidence.ToDictionary(pair => pair.Key, pair => new
+    {
+        pair.Value.Path, pair.Value.StartLine, pair.Value.EndLine, pair.Value.State, pair.Value.Permalink
+    })
+};
+
+static IResult Missing(string code, string error) => Results.NotFound(new { code, error });
