@@ -60,6 +60,13 @@ O diagrama limita o recorte visual a 16 nós. O campo **Filtrar mapa** localiza 
 | `GET /api/snapshots/latest` | Último snapshot concluído ou JSON `null` |
 | `GET /api/snapshots/{id}` | Grafo, cobertura, divergências e metadados de evidência no snapshot indicado |
 | `GET /api/snapshots/{id}/evidence/{key}` | Trecho fixado no snapshot indicado. Uma referência ausente retorna HTTP 404 |
+| `GET /api/workspace/ai?snapshot={id}` | Configuração pública de IA do projeto, com indicador de chave cadastrada |
+| `PUT /api/workspace/ai?snapshot={id}` | Grava ou remove a chave e atualiza provedor, modelo, política e limite de saída |
+| `GET`, `POST /api/workspace/snapshots/{id}/ideas` | Lista ou registra ideias no snapshot |
+| `GET`, `POST /api/workspace/snapshots/{id}/proposals` | Lista ou prepara propostas com um arquivo evidenciado |
+| `GET`, `PUT /api/workspace/snapshots/{id}/proposals/{proposal}` | Abre proposta ou executa a transição de preparo, edição ou aprovação |
+| `GET /api/workspace/snapshots/{id}/proposals/{proposal}/patch?hash={hash}` | Baixa o patch autorizado. Um hash diferente ou aprovação ausente retorna HTTP 403 |
+| `POST /api/workspace/snapshots/{id}/assist` | Usa o provedor configurado para consultar as evidências explicitamente autorizadas |
 
 ~~~http
 POST /api/imports HTTP/1.1
@@ -76,11 +83,18 @@ Para a demonstração, envie `{"mode":"demo","branch":"main"}`. Use o `id` retor
 - `import_jobs` guarda estado, etapa, tentativa e lease. O claim é atômico. O lease dura 150 segundos e o orçamento de uma tentativa é de 100 segundos. Jobs interrompidos são retomados após o lease e têm até duas tentativas de processamento.
 - `snapshots` guarda resultado e recortes de evidência. IDs de evidência são consultados em conjunto com o ID do snapshot.
 - `import_outbox` registra pedido e resultado junto da mudança persistida. O aplicativo de leitura usa o outbox como registro local. O primeiro recorte dispensa consumidor externo.
+- `workspace_records` guarda ideias e propostas por snapshot e configuração de IA por projeto. As revisões são monotônicas. Uma gravação concorrente com versão antiga recebe HTTP 409.
 - Trabalhe com um banco separado para testes. O SQLite usa `.local/meridian.db` por padrão. `Meridian__Database` escolhe outro arquivo. `ConnectionStrings__Meridian` ativa PostgreSQL.
 - A API e o Vite iniciam em loopback. A porta de desenvolvimento da interface é 5173 e a API usa 5098. A API também serve o pacote compilado em 5098. Este recorte opera com um workspace local.
 
 Para investigar uma falha, consulte primeiro `GET /api/imports/{id}` e a etapa exibida no formulário. Confirme a URL canônica, a branch e o acesso à API do GitHub e a `raw.githubusercontent.com`. Os logs do worker registram etapa e código de erro. SQLite, credenciais e dados locais ficam fora do Git.
 
-## Recorte da entrega
+## Editor, credenciais e escopo
 
-O aplicativo implementa importação pública, navegação, divergência documental e evidência em leitura. BYOK, dicas, chat, indexação híbrida, repositórios privados, mudanças no repositório importado e PR fazem parte das etapas posteriores do SDD.
+O preparo verifica o hash Git do blob antes de preencher a cópia editável. O servidor congela a proposta em revisão e calcula o SHA-256 do SHA-base e do diff. A exportação depende de confirmação na revisão atual e do hash do diff. Voltar ao editor invalida a autorização anterior. O patch é unificado e mantém caminho e base visíveis.
+
+As configurações usam ASP.NET Data Protection. A chave de API fica protegida no banco por projeto e provedor. O anel persistente de proteção fica em `.local/keys`, com DPAPI no Windows. `Meridian__KeyDirectory` é configurável. Em ambientes Unix, o diretório do anel precisa ficar restrito à conta do serviço. A API de configuração devolve apenas o estado da chave.
+
+A assistência aceita até seis referências do mesmo snapshot por consulta, com revisão da configuração e consentimento explícito. A conversa pode reenviar até quatro interações exibidas na sessão. A seleção de outras fontes reinicia o contexto. A resposta usa um esquema único e só pode citar referências presentes na requisição. O registro local de uma consulta concluída guarda metadados, incluindo provedor, modelo e IDs de evidência. As adaptações usam [OpenAI Responses](https://developers.openai.com/api/reference/resources/responses/methods/create) e [Anthropic Messages](https://platform.claude.com/docs/en/api/messages).
+
+O workspace é local e de operador único. Autenticação multiusuário, integração privada com GitHub, execução de testes do repositório importado e publicação de PR são etapas separadas.

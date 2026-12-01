@@ -20,6 +20,7 @@ export async function testServer(t, { brokenNetwork = false, postgres = '' } = {
   const child = spawn('dotnet', [dll, '--urls', base], {
     cwd: serverDir,
     env: { ...process.env, ConnectionStrings__Meridian: postgres, Meridian__Database: join(temp, 'test.db'),
+      Meridian__KeyDirectory: join(temp, 'keys'),
       ...(brokenNetwork ? { HTTPS_PROXY: 'http://127.0.0.1:1', NO_PROXY: '' } : {}) },
     stdio: ['ignore', 'pipe', 'pipe'],
   });

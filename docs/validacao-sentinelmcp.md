@@ -65,8 +65,8 @@ Por padrão, o teste acessa `http://127.0.0.1:5173`. Configure `MERIDIAN_BASE_UR
 | Comando | Cobertura |
 | --- | --- |
 | `npm.cmd run build` | Verificação TypeScript, bundle Vite e compilação ASP.NET Core |
-| `npm.cmd test` | Oito testes Node de análise e API, mais o verificador C# de rotas, chamadas, contratos, linhas e sintaxe parcial |
-| `npm.cmd run test:browser` | Importação pelo formulário, divergência README/código, teclado, telas pequenas, preservação de snapshots e evidência ausente. Com `MERIDIAN_TEST_GITHUB=1`, inclui `octokit/plugin-retry.js` |
+| `npm.cmd test` | Dez testes Node de análise e API, mais as checagens C# de análise, adaptadores de IA e formato do patch |
+| `npm.cmd run test:browser` | Importação, divergência, evidência, navegação, ideias, configurações, revisão e exportação. Com `MERIDIAN_TEST_GITHUB=1`, inclui `octokit/plugin-retry.js` |
 | `node --test tests/api.test.mjs` com `MERIDIAN_TEST_POSTGRES` | Persistência e preservação dos snapshots no PostgreSQL local |
 
 O teste de falha de rede usa um proxy indisponível na API de teste. A demonstração Orders Demo exercita o desacordo entre `201` documentado e `202` escrito no handler sem eleger uma regra vigente.

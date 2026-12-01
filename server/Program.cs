@@ -1,12 +1,29 @@
 using System.Net;
+using Microsoft.AspNetCore.DataProtection;
 using RepoMeridian;
 
 var builder = WebApplication.CreateBuilder(args);
 var webRoot = Path.GetFullPath(Path.Combine(builder.Environment.ContentRootPath, "..", "dist"));
 if (Directory.Exists(webRoot)) builder.Environment.WebRootFileProvider = new Microsoft.Extensions.FileProviders.PhysicalFileProvider(webRoot);
 builder.WebHost.UseUrls(builder.Configuration["urls"] ?? "http://127.0.0.1:5098");
-builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = 16 * 1024);
+builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = 1024 * 1024);
 builder.Services.AddSingleton<ImportStore>();
+builder.Services.AddSingleton<WorkspaceStore>();
+builder.Services.AddScoped<ReviewWorkspace>();
+builder.Services.AddScoped<AiWorkspace>();
+var keyDirectory = Path.GetFullPath(builder.Configuration["Meridian:KeyDirectory"] ??
+    Path.Combine(builder.Environment.ContentRootPath, "..", ".local", "keys"));
+if (!OperatingSystem.IsWindows() && !Directory.Exists(keyDirectory))
+    Directory.CreateDirectory(keyDirectory, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+var protection = builder.Services.AddDataProtection().SetApplicationName("RepoMeridian")
+    .PersistKeysToFileSystem(new DirectoryInfo(keyDirectory));
+if (OperatingSystem.IsWindows()) protection.ProtectKeysWithDpapi();
+builder.Services.AddHttpClient("assistant", client => client.Timeout = TimeSpan.FromSeconds(60))
+    .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+    {
+        AllowAutoRedirect = false, AutomaticDecompression = DecompressionMethods.All, ConnectTimeout = TimeSpan.FromSeconds(10)
+    })
+    .RedactLoggedHeaders(_ => true);
 builder.Services.AddHttpClient<SourceReader>(client =>
 {
     client.DefaultRequestHeaders.UserAgent.ParseAdd("RepoMeridian/0.1");
@@ -58,6 +75,7 @@ app.MapGet("/api/snapshots/{id}/evidence/{key}", async (string id, string key, I
     await store.GetSnapshot(id, ct) is { } snapshot && snapshot.Evidence.TryGetValue(key, out var evidence)
         ? Results.Ok(evidence)
         : Missing("evidence_missing", "Evidência inexistente neste snapshot."));
+app.MapWorkspace();
 app.Run();
 
 static object Job(ImportJob job) => new

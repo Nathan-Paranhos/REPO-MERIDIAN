@@ -11,7 +11,7 @@ internal sealed class ImportStore(IConfiguration config, IWebHostEnvironment env
     private readonly string local = Path.GetFullPath(config["Meridian:Database"] ??
         Path.Combine(environment.ContentRootPath, "..", ".local", "meridian.db"));
 
-    private async Task<DbConnection> Open(CancellationToken ct)
+    internal async Task<DbConnection> Open(CancellationToken ct)
     {
         DbConnection connection = string.IsNullOrWhiteSpace(postgres)
             ? new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = local }.ConnectionString)
@@ -36,6 +36,10 @@ internal sealed class ImportStore(IConfiguration config, IWebHostEnvironment env
             );
             CREATE TABLE IF NOT EXISTS import_outbox (
               id TEXT PRIMARY KEY, kind TEXT NOT NULL, created BIGINT NOT NULL, body TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS workspace_records (
+              kind TEXT NOT NULL, scope_id TEXT NOT NULL, id TEXT NOT NULL, revision BIGINT NOT NULL,
+              updated BIGINT NOT NULL, body TEXT NOT NULL, PRIMARY KEY (kind, scope_id, id)
             );
             """);
         await cmd.ExecuteNonQueryAsync(ct);
@@ -136,7 +140,7 @@ internal sealed class ImportStore(IConfiguration config, IWebHostEnvironment env
         await cmd.ExecuteNonQueryAsync(ct);
     }
 
-    private static DbCommand Command(DbConnection conn, string sql, DbTransaction? tx = null, params (string Name, object Value)[] parameters)
+    internal static DbCommand Command(DbConnection conn, string sql, DbTransaction? tx = null, params (string Name, object Value)[] parameters)
     {
         var command = conn.CreateCommand();
         command.CommandText = sql;

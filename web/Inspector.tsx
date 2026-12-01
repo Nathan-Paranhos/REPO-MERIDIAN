@@ -1,6 +1,9 @@
-import { useEffect, useState } from 'react';
-import { ArrowRight, Braces, ExternalLink, FileSearch, FileText, GitFork, X } from 'lucide-react';
+import { lazy, Suspense, useEffect, useState } from 'react';
+import { ArrowRight, Braces, ExternalLink, FileSearch, FileText, GitFork, Lightbulb, Pencil, X } from 'lucide-react';
 import { api, kindLabel, linesLabel, message, stateLabel, type Selection, type Snapshot, type Source, type State } from './model';
+import type { IdeaDraft } from './Workspace';
+
+const AssistPanel = lazy(() => import('./Workspace').then(module => ({ default: module.AssistPanel })));
 
 export function Status({ state }: { state: State }) {
   return <span className={'status ' + state}><span aria-hidden="true" />{stateLabel[state]}</span>;
@@ -50,9 +53,10 @@ function SourceCard({ snapshot, id, expanded }: { snapshot: Snapshot; id: string
 type Props = {
   snapshot: Snapshot; selection: Selection | null; onClose: () => void;
   onSwitch: (moduleId: string, from: Selection['lens']) => void;
+  onEdit: (evidenceId: string) => void; onIdea: (draft: IdeaDraft) => void; onSettings: () => void;
 };
 
-export function Inspector({ snapshot, selection, onClose, onSwitch }: Props) {
+export function Inspector({ snapshot, selection, onClose, onSwitch, onEdit, onIdea, onSettings }: Props) {
   const view = selection ? snapshot[selection.lens] : null;
   const node = selection?.type === 'node' ? view?.nodes.find(item => item.id === selection.id) : undefined;
   const edge = selection?.type === 'edge' ? view?.edges.find(item => item.id === selection.id) : undefined;
@@ -61,6 +65,7 @@ export function Inspector({ snapshot, selection, onClose, onSwitch }: Props) {
   const item = node ?? edge ?? divergence;
   const state = node?.state ?? edge?.state ?? (divergence ? 'inferred' : direct?.state);
   const ids = item?.evidenceIds ?? (selection?.type === 'evidence' ? [selection.id] : []);
+  const available = ids.filter(id => Object.hasOwn(snapshot.evidence, id));
   const canSwitch = node && (selection?.lens === 'flow' || snapshot.flow.nodes.some(item => item.moduleId === node.moduleId));
   const title = node?.label ?? edge?.label ?? divergence?.title ?? direct?.path ??
     (selection?.type === 'evidence' ? 'Evidência solicitada' : 'Evidências');
@@ -94,6 +99,17 @@ export function Inspector({ snapshot, selection, onClose, onSwitch }: Props) {
           {ids.map((id, index) => <SourceCard key={snapshot.id + ':' + selection.id + ':' + id} snapshot={snapshot} id={id}
             expanded={index === 0 || !!divergence} />)}
         </div>
+        {!!available.length && <>
+          <div className="selection-actions work-actions">
+            <button type="button" className="small" onClick={() => onEdit(available[0])}><Pencil size={14} /> Editar cópia</button>
+            <button type="button" className="small" onClick={() => onIdea({
+              title: title.slice(0, 120), hypothesis: '', keep: '', test: '', evidenceIds: available.slice(0, 8),
+            })}><Lightbulb size={14} /> Registrar ideia</button>
+          </div>
+          <Suspense fallback={<p role="status">Carregando ações…</p>}>
+            <AssistPanel key={snapshot.id + ':' + selection.id} snapshot={snapshot} ids={available} onIdea={onIdea} onSettings={onSettings} />
+          </Suspense>
+        </>}
       </>}
     </div>
     <div className="inspector-foot"><span className="neutral-dot" aria-hidden="true" />Runtime indisponível</div>

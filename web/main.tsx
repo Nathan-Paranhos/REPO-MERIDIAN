@@ -1,12 +1,14 @@
 import { createRoot } from 'react-dom/client';
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
   ArrowDownToLine, ArrowRight, BookOpen, ChartNoAxesColumn, ChevronRight, CircleAlert, CodeXml, FileText,
-  GitBranch, GitCommitHorizontal, GitFork, Github, Layers3, List, LockKeyhole, Network, Plus, Search, X,
+  Check, GitBranch, GitCommitHorizontal, GitFork, Github, Layers3, Lightbulb, List, LockKeyhole,
+  Network, PanelLeftClose, PanelLeftOpen, Pencil, Plus, Search, Settings2, X,
 } from 'lucide-react';
 import { Diagram, filterGraph, MapList } from './Canvas';
 import { Inspector, Status } from './Inspector';
 import { api, message, type Job, type Lens, type Mode, type Selection, type Snapshot, type View } from './model';
+import type { IdeaDraft, ReviewSeed } from './Workspace';
 import './styles.css';
 
 const jobKey = 'repomeridian:import';
@@ -23,6 +25,20 @@ const mobile = () => window.matchMedia('(max-width: 760px)').matches;
 const commitLink = (snapshot: Snapshot) => snapshot.url ? snapshot.url + '/commit/' + snapshot.sha : undefined;
 const getJobId = () => sessionStorage.getItem(jobKey);
 const initialLink = new URLSearchParams(window.location.search);
+const navigation = [
+  { id: 'arquitetura', label: 'Arquitetura', title: '', Icon: Network, description: '' },
+  { id: 'ideias', label: 'Ideias', title: 'Ideias do projeto', Icon: Lightbulb, description: 'Registre hipóteses e evidências no snapshot ativo.' },
+  { id: 'revisao', label: 'Revisão', title: 'Revisão e edição', Icon: Pencil, description: 'Prepare uma edição local, confira o diff e autorize a exportação.' },
+  { id: 'configuracoes', label: 'Configurações', title: 'Configurações', Icon: Settings2, description: 'Gerencie o provedor, o modelo e a chave de API deste projeto.' },
+] as const;
+type Section = typeof navigation[number]['id'];
+const importSteps = [
+  { id: 'resolve', label: 'Commit' }, { id: 'inventory', label: 'Árvore' },
+  { id: 'download', label: 'Arquivos' }, { id: 'analysis', label: 'Análise' }, { id: 'validate', label: 'Evidências' },
+];
+const AiSettings = lazy(() => import('./Workspace').then(module => ({ default: module.AiSettings })));
+const IdeasPanel = lazy(() => import('./Workspace').then(module => ({ default: module.IdeasPanel })));
+const ReviewPanel = lazy(() => import('./Workspace').then(module => ({ default: module.ReviewPanel })));
 
 function Coverage({ snapshot }: { snapshot: Snapshot }) {
   const { coverage, inventory } = snapshot;
@@ -60,8 +76,32 @@ function BrandIntro({ onSkip }: { onSkip: () => void }) {
   </div>;
 }
 
+function ImportProgress({ job }: { job?: Job }) {
+  const current = importSteps.findIndex(step => step.id === job?.stage);
+  return <section className="import-progress" aria-label="Progresso da importação">
+    <div className="import-mark" aria-hidden="true"><img src="/marca/repomeridian-simbolo.svg" alt="" /></div>
+    <div className="import-progress-content">
+      <div role="status" className="import-status">
+        <strong>{job?.stage === 'download' && job.mode === 'demo' ? 'Lendo os arquivos locais' :
+          job ? stages[job.stage] ?? 'Abrindo canvas' : 'Iniciando importação'}</strong>
+        {job?.sha && <code>{job.sha.slice(0, 9)}</code>}
+        {job?.done != null && job.total != null && <span>{job.done} / {job.total} arquivos</span>}
+      </div>
+      <ol className="import-stages">{importSteps.map((step, index) => <li key={step.id}
+        data-state={index < current ? 'done' : index === current ? 'active' : undefined} aria-current={index === current ? 'step' : undefined}>
+        {index < current && <Check size={13} aria-hidden="true" />}{step.label}</li>)}</ol>
+      {job?.stage === 'download' && !!job.total && <progress max={job.total} value={job.done ?? 0} aria-label="Arquivos lidos" />}
+    </div>
+  </section>;
+}
+
 function App() {
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
+  const [section, setSection] = useState<Section>(() => navigation.find(item => '#' + item.id === location.hash)?.id ?? 'arquitetura');
+  const [collapsed, setCollapsed] = useState(() => localStorage.getItem('repomeridian:sidebar') === 'collapsed' || mobile());
+  const [ideaSeed, setIdeaSeed] = useState<IdeaDraft | null>(null);
+  const [reviewSeed, setReviewSeed] = useState<ReviewSeed | null>(null);
+  const [brandPreview, setBrandPreview] = useState(false);
   const [view, setView] = useState<View>(() => mobile() ? 'list' : 'flow');
   const [listLens, setListLens] = useState<Lens>('flow');
   const [selection, setSelection] = useState<Selection | null>(null);
@@ -80,12 +120,14 @@ function App() {
   const urlInput = useRef<HTMLInputElement>(null);
   const branchInput = useRef<HTMLInputElement>(null);
   const importButton = useRef<HTMLButtonElement>(null);
+  const brandDialog = useRef<HTMLDialogElement>(null);
   const canvasHeading = useRef<HTMLHeadingElement>(null);
   const selectionOrigin = useRef<HTMLElement | SVGElement | null>(null);
   const shouldFocusCanvas = useRef(false);
   const focusForm = () => requestAnimationFrame(() => (mode === 'github' ? urlInput : branchInput).current?.focus());
   const importing = busy || !!jobId;
   const lens = view === 'list' ? listLens : view;
+  const activeSection = navigation.find(item => item.id === section)!;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -114,6 +156,8 @@ function App() {
         setMode(next.mode);
         setBranch(next.branch);
         if (next.status === 'failed') {
+          setSection('arquitetura');
+          window.history.replaceState(null, '', location.pathname + location.search);
           setExpanded(true);
           setError(next.error ?? 'A importação falhou.');
           finish();
@@ -125,6 +169,9 @@ function App() {
           setModuleId(null);
           setQuery('');
           setView(mobile() ? 'list' : 'flow');
+          setSection('arquitetura');
+          setIdeaSeed(null);
+          setReviewSeed(null);
           setListLens('flow');
           setExpanded(false);
           setLoadingError('');
@@ -142,6 +189,7 @@ function App() {
         }
         setExpanded(true);
         setError(message(failure));
+        setSection('arquitetura');
         finish();
       }
     }
@@ -250,11 +298,38 @@ function App() {
     </button>
   </form>;
 
-  return <div className="app-shell">
+  function navigate(next: Section) {
+    setSection(next);
+    if (next === 'ideias') setIdeaSeed(null);
+    if (next === 'revisao') setReviewSeed(null);
+    history.replaceState(null, '', location.pathname + location.search + (next === 'arquitetura' ? '' : '#' + next));
+    requestAnimationFrame(() => canvasHeading.current?.focus());
+  }
+
+  return <div className={'app-shell' + (collapsed ? ' rail-collapsed' : '')}>
     <a className="skip-link" href="#content">Ir para o conteúdo</a>
+    <dialog className="brand-dialog" aria-label="Abertura do RepoMeridian" ref={brandDialog}
+      onClose={() => setBrandPreview(false)}>
+      <button className="icon-button close-brand" type="button" aria-label="Fechar abertura"
+        onClick={() => brandDialog.current?.close()}><X size={18} /></button>
+      {brandPreview && <BrandIntro onSkip={() => brandDialog.current?.close()} />}
+    </dialog>
     <aside className="sidebar" aria-label="Workspace">
-      <div className="sidebar-logo"><img src="/marca/repomeridian-logo.svg" alt="RepoMeridian" /></div>
-      <div className="sidebar-body">
+      <div className="sidebar-head">
+        <button type="button" className="sidebar-logo" aria-label="Ver animação do RepoMeridian" onClick={() => {
+          setBrandPreview(true); brandDialog.current?.showModal();
+        }}>
+          <img className="brand-full" src="/marca/repomeridian-logo.svg" alt="RepoMeridian" />
+          <img className="brand-symbol" src="/marca/repomeridian-simbolo.svg" alt="RepoMeridian" />
+        </button>
+        <button className="icon-button rail-toggle" type="button" aria-controls="workspace-menu" aria-expanded={!collapsed}
+          aria-label={collapsed ? 'Expandir barra lateral' : 'Recolher barra lateral'}
+          onClick={() => {
+            setCollapsed(!collapsed);
+            localStorage.setItem('repomeridian:sidebar', collapsed ? 'expanded' : 'collapsed');
+          }}>{collapsed ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}</button>
+      </div>
+      <div className="sidebar-body" id="workspace-menu">
         <div className="workspace">
           <div className="eyebrow">Workspace local</div>
           <strong title={snapshot?.repository}>{snapshot?.repository.split('/').at(-1) ?? 'Seus repositórios'}</strong>
@@ -262,25 +337,31 @@ function App() {
           {snapshot && <small><GitBranch size={13} aria-hidden="true" /><code>{snapshot.branch}</code></small>}
         </div>
         <nav aria-label="Navegação principal">
-          <a className="nav-active" href="#content" aria-current="page"><Network size={19} aria-hidden="true" />Arquitetura</a>
+          {navigation.map(({ id, label, Icon }) => <button key={id} type="button"
+            title={label} aria-label={label} aria-current={section === id ? 'page' : undefined}
+            className={'nav-entry' + (section === id ? ' nav-active' : '')} onClick={() => navigate(id)}>
+            <Icon size={18} aria-hidden="true" /><span className="rail-label">{label}</span>
+          </button>)}
         </nav>
-        {snapshot && <button className="new-import" type="button" ref={importButton} aria-expanded={expanded} onClick={() => {
-          setExpanded(!expanded); if (!expanded) focusForm();
-        }}><Plus size={17} aria-hidden="true" />Nova importação</button>}
+        {snapshot && <button className="new-import" type="button" ref={importButton} title="Nova importação" aria-label="Nova importação"
+          aria-expanded={section === 'arquitetura' && expanded} onClick={() => {
+          const open = section !== 'arquitetura' || !expanded;
+          navigate('arquitetura'); setExpanded(open); if (open) focusForm();
+        }}><Plus size={17} aria-hidden="true" /><span className="rail-label">Nova importação</span></button>}
       </div>
-      <div className="sidebar-foot"><LockKeyhole size={16} aria-hidden="true" /><span>Modo leitura<small>Workspace local</small></span></div>
+      <div className="sidebar-foot"><LockKeyhole size={16} aria-hidden="true" /><span className="rail-label">Workspace local<small>Snapshot e rascunhos separados</small></span></div>
     </aside>
     <main id="content" className="main" tabIndex={-1}>
       <div className="breadcrumbs"><span>Workspace</span><ChevronRight size={14} aria-hidden="true" />
         {snapshot && <><span className="breadcrumb-repo" title={snapshot.repository}>{snapshot.repository}</span><ChevronRight size={14} aria-hidden="true" /></>}
-        <strong>Arquitetura</strong>
+        <strong>{activeSection.label}</strong>
         {snapshot?.mode === 'demo' && <span className="demo-label">Demonstração local</span>}
       </div>
       <header className="page-header">
         <div>
-          <h1 ref={canvasHeading} tabIndex={-1}>{snapshot ? 'Arquitetura do repositório' : 'Entenda seu repositório'}</h1>
-          <p>{snapshot ? 'Explore as relações e confira o código e a documentação no commit importado.' :
-            'Importe um repositório para navegar pela sua arquitetura e conferir as relações na fonte.'}</p>
+          <h1 ref={canvasHeading} tabIndex={-1}>{activeSection.title || (snapshot ? 'Arquitetura do repositório' : 'Entenda seu repositório')}</h1>
+          <p>{activeSection.description || (snapshot ? 'Explore as relações e confira o código e a documentação no commit importado.' :
+            'Importe um repositório para navegar pela sua arquitetura e conferir as relações na fonte.')}</p>
         </div>
         {snapshot && <div className="snapshot-meta" aria-label={'Snapshot ' + snapshot.sha} title={snapshot.sha}>
           <span className="eyebrow">Snapshot ativo</span>
@@ -291,13 +372,15 @@ function App() {
       </header>
       {loading && <p role="status">Carregando workspace…</p>}
       {loadingError && <div className="alert" role="alert"><CircleAlert size={18} />{loadingError}</div>}
-      {importing && <section className="progress" role="status">
-        <strong>{job?.stage === 'download' && job.mode === 'demo' ? 'Lendo os arquivos locais' :
-          job ? stages[job.stage] ?? 'Abrindo canvas' : 'Iniciando importação'}</strong>
-        {job?.sha && <code>{job.sha.slice(0, 9)}</code>}
-        {job?.done != null && job.total != null && <span>{job.done} / {job.total} arquivos</span>}
-        {job?.stage === 'download' && !!job.total && <progress max={job.total} value={job.done ?? 0} aria-label="Arquivos lidos" />}
-      </section>}
+      {importing && <ImportProgress job={job} />}
+      <Suspense fallback={<p role="status">Carregando área de trabalho…</p>}>
+      {!loading && section === 'ideias' && <IdeasPanel key={snapshot?.id} snapshot={snapshot} seed={ideaSeed} onPromote={seed => {
+        navigate('revisao'); setReviewSeed(seed);
+      }} />}
+      {!loading && section === 'revisao' && <ReviewPanel key={snapshot?.id} snapshot={snapshot} seed={reviewSeed} />}
+      {!loading && section === 'configuracoes' && <AiSettings key={snapshot?.id} snapshot={snapshot} />}
+      </Suspense>
+      {section === 'arquitetura' && <>
       {!loading && (!snapshot ? <div className="onboarding">{form}<BrandIntro onSkip={focusForm} /></div> :
         (expanded || importing) && <div className="import-overlay">{form}</div>)}
       {!loading && !snapshot && <section className="start-notes" aria-label="Escopo da leitura">
@@ -341,9 +424,11 @@ function App() {
             setSelection(null);
             if (selectionOrigin.current?.isConnected && selectionOrigin.current !== document.body) selectionOrigin.current.focus();
             else canvasHeading.current?.focus();
-          }} onSwitch={crossView} />
+          }} onSwitch={crossView} onEdit={evidenceId => { navigate('revisao'); setReviewSeed({ evidenceId }); }}
+            onIdea={draft => { navigate('ideias'); setIdeaSeed(draft); }} onSettings={() => navigate('configuracoes')} />
         </div>
         <Coverage snapshot={snapshot} />
+      </>}
       </>}
     </main>
   </div>;

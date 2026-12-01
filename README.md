@@ -48,7 +48,16 @@ O provedor público consulta a API do GitHub e baixa arquivos da árvore pelo SH
 
 O fluxo reconhece rotas Express literais, condições de `if` e chamadas estáticas em TS/TSX. Em C#, mostra rotas Minimal API do ASP.NET Core, handlers e chamadas a métodos resolvidos, além de classes e interfaces na topologia. O Markdown fornece evidência documental. A comparação automática de status HTTP cobre tabelas do README e handlers Express compatíveis. O diagrama mostra até 16 nós por vez. Use **Filtrar mapa** e **Lista** para percorrer o recorte completo. O canvas informa os limites e as exclusões por snapshot.
 
-A API é para um workspace local. O worker usa a fila durável e grava o snapshot e o evento de conclusão na mesma transação. O outbox registra os eventos localmente. Indexação híbrida, BYOK, acesso privado, dicas, chat, edição e PR ficam para entregas posteriores.
+A barra lateral reúne **Arquitetura**, **Ideias**, **Revisão** e **Configurações**. Use o ícone ao lado da marca para recolher ou abrir a navegação. Selecione a própria marca para rever a abertura. Durante a importação, a marca animada acompanha as etapas reais do job, com a contagem de arquivos quando disponível.
+
+## Ideias, IA e edição
+
+- **Ideias** guarda hipóteses no snapshot ativo. Abra **Registrar ideia** nas evidências para levar as fontes junto. Em uma ideia salva, **Preparar proposta** abre a seleção de arquivo.
+- **Configurações** guarda o provedor, o identificador do modelo, o limite de tokens por resposta e a chave de API do projeto. Escolha OpenAI ou Anthropic. A chave persistida fica criptografada no servidor local e aparece mascarada na tela. **Remover chave** desativa as novas consultas destinadas ao projeto.
+- **Arquitetura** oferece **Ver dica** e **Falar com IA** na seleção. Confira o provedor e os trechos escolhidos antes de autorizar o envio. Cada nova consulta exige confirmação.
+- **Revisão** abre o editor por **Nova edição** ou pela ação **Editar cópia** nas evidências. Selecione um arquivo, crie a proposta e aprove o preparo. Salve o rascunho no app, confira o diff e autorize a exportação para baixar o patch do SHA indicado.
+
+O rascunho vive no banco local e a exportação se aplica a um arquivo por proposta. Execução de código importado, publicação de PR, repositórios privados e indexação híbrida ficam fora desta entrega. A leitura do canvas funciona independente da IA.
 
 ## Testar
 
@@ -68,6 +77,8 @@ Com `npm run dev` em execução, rode `npm run test:sentinel` para importar o Se
 | Caminho | Responsabilidade |
 | --- | --- |
 | [web/main.tsx](web/main.tsx), [web/Canvas.tsx](web/Canvas.tsx), [web/Inspector.tsx](web/Inspector.tsx) | Importação, navegação e conferência de evidências |
+| [web/Workspace.tsx](web/Workspace.tsx) | Formulários de ideias, revisão, editor local e assistência no contexto das evidências |
+| [server/WorkspaceApi.cs](server/WorkspaceApi.cs), [server/ReviewWorkspace.cs](server/ReviewWorkspace.cs), [server/AiWorkspace.cs](server/AiWorkspace.cs) | Ideias persistentes, aprovação de diffs e configuração de provedores |
 | [server/SourceReader.cs](server/SourceReader.cs), [server/ImportWorker.cs](server/ImportWorker.cs) | Resolução e leitura no SHA, análise e validação |
 | [server/ImportStore.cs](server/ImportStore.cs) | Persistência, fila, leases e transações |
 | [analyzer/analyze.mjs](analyzer/analyze.mjs), [fixtures/orders](fixtures/orders) | Análise estática e fontes da demonstração |

@@ -13,6 +13,33 @@ internal sealed class SourceReader(HttpClient http, IWebHostEnvironment environm
     private static readonly UTF8Encoding StrictUtf8 = new(false, true);
     private sealed record Entry(string Path, string Type, string Mode, string Sha, int Size);
 
+    public async Task<string> ReadForEdit(Snapshot snapshot, EvidenceFile evidence, CancellationToken ct)
+    {
+        byte[] bytes;
+        if (!SafePath(evidence.Path) || evidence.Sha != snapshot.Sha)
+            throw new WorkspaceProblem("source_unavailable", "Esta fonte não pertence ao snapshot.", 422);
+        if (snapshot.Mode == "demo")
+        {
+            var root = DemoRoot();
+            var file = Path.GetFullPath(Path.Combine(root, evidence.Path));
+            if (!file.StartsWith(Path.GetFullPath(root) + Path.DirectorySeparatorChar, StringComparison.Ordinal) ||
+                !File.Exists(file) || new FileInfo(file).Length > FileBytes)
+                throw new WorkspaceProblem("source_unavailable", "A fonte local deste snapshot ficou indisponível.", 422);
+            bytes = StrictUtf8.GetBytes((await File.ReadAllTextAsync(file, StrictUtf8, ct)).Replace("\r\n", "\n"));
+        }
+        else
+        {
+            var endpoint = $"https://raw.githubusercontent.com/{snapshot.Repository}/{snapshot.Sha}/{EncodePath(evidence.Path)}";
+            using var response = await http.GetAsync(endpoint, HttpCompletionOption.ResponseHeadersRead, ct);
+            if (!response.IsSuccessStatusCode)
+                throw new WorkspaceProblem("source_unavailable", "O GitHub não entregou o arquivo neste commit.", 502);
+            bytes = await ReadBounded(response.Content, FileBytes, ct);
+        }
+        if (HashObject("blob", bytes) != evidence.BlobSha)
+            throw new WorkspaceProblem("source_changed", "O conteúdo recebido não corresponde ao blob fixado no snapshot.", 422);
+        return StrictUtf8.GetString(bytes);
+    }
+
     public async Task<SourceRevision> Read(ImportTarget target, Func<ImportProgress, Task> progress, CancellationToken ct)
     {
         if (target.Mode == "demo") return await Demo(target, progress, ct);
@@ -60,8 +87,7 @@ internal sealed class SourceReader(HttpClient http, IWebHostEnvironment environm
     {
         if (target.Branch != "main")
             throw new ImportProblem("branch_missing", "A demonstração local tem apenas a branch main.");
-        var root = Path.Combine(environment.ContentRootPath, "..", "fixtures", "orders");
-        if (!Directory.Exists(root)) root = Path.Combine(AppContext.BaseDirectory, "fixtures", "orders");
+        var root = DemoRoot();
         var files = new Dictionary<string, byte[]>(StringComparer.Ordinal);
         foreach (var file in Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories))
         {
@@ -75,6 +101,12 @@ internal sealed class SourceReader(HttpClient http, IWebHostEnvironment environm
         var sha = HashObject("commit", StrictUtf8.GetBytes($"tree {tree}\nauthor {person}\ncommitter {person}\n\nOrders Demo\n"));
         await progress(new("inventory", sha));
         return await SelectAndRead(target, sha, entries, false, (entry, _) => Task.FromResult(files[entry.Path]), progress, ct);
+    }
+
+    private string DemoRoot()
+    {
+        var root = Path.Combine(environment.ContentRootPath, "..", "fixtures", "orders");
+        return Directory.Exists(root) ? root : Path.Combine(AppContext.BaseDirectory, "fixtures", "orders");
     }
 
     private static string DemoTree(Entry[] entries, string prefix)
@@ -168,7 +200,7 @@ internal sealed class SourceReader(HttpClient http, IWebHostEnvironment environm
         return JsonDocument.Parse(await ReadBounded(response.Content, 24 * 1024 * 1024, ct));
     }
 
-    private static async Task<byte[]> ReadBounded(HttpContent content, int limit, CancellationToken ct)
+    internal static async Task<byte[]> ReadBounded(HttpContent content, int limit, CancellationToken ct)
     {
         if (content.Headers.ContentLength > limit)
             throw new ImportProblem("oversized_response", "A resposta ultrapassou o limite de tamanho da importação.");

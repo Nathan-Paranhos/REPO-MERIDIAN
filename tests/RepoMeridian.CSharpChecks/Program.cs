@@ -1,4 +1,5 @@
 using RepoMeridian;
+using System.Text.Json;
 
 const string program = """
     var app = WebApplication.CreateBuilder().Build();
@@ -46,6 +47,27 @@ Require(result.Evidence.Any(range => range.Id == routes["GET /orders"].EvidenceI
     { Path: "Program.cs", StartLine: 2, EndLine: 2 }), "Physical line anchor");
 Require(result.Coverage.CSharp == 3 && result.Coverage.Partial.SequenceEqual(new[] { "broken.cs" }), "C# coverage");
 Console.WriteLine("C# checks passed. Routes, static calls, contracts, file lines and partial coverage.");
+
+const string providerAnswer = """{"answer":"A fonte mostra o retorno.","reason":null,"keep":null,"test":null,"evidenceIds":["e1"]}""";
+using var openai = JsonDocument.Parse(JsonSerializer.Serialize(new { output = new[] {
+    new { type = "message", content = new[] { new { type = "output_text", text = providerAnswer } } }
+} }));
+using var anthropic = JsonDocument.Parse(JsonSerializer.Serialize(new { content = new[] {
+    new { type = "text", text = providerAnswer }
+} }));
+Require(AiWorkspace.Decode("openai", openai.RootElement, ["e1"]).EvidenceIds!.SequenceEqual(["e1"]), "OpenAI response limit");
+Require(AiWorkspace.Decode("anthropic", anthropic.RootElement, ["e1"]).EvidenceIds!.SequenceEqual(["e1"]), "Anthropic response limit");
+try
+{
+    AiWorkspace.Decode("openai", openai.RootElement, ["e2"]);
+    throw new InvalidOperationException("Unexpected citation accepted.");
+}
+catch (WorkspaceProblem failure) when (failure.Code == "invalid_provider_answer") { }
+using var providerRequest = AiWorkspace.Request(new("openai", "test-model", true, 512, null), "placeholder", "{}");
+Require(providerRequest.RequestUri?.Host == "api.openai.com" && providerRequest.Headers.Authorization?.Scheme == "Bearer",
+    "Provider destination and authentication");
+Require(UnifiedPatch.Create("src/a.ts", "version a", "version b\n").Contains("\\ No newline at end of file"), "No-newline patch");
+Console.WriteLine("Workspace checks passed. Provider adapters, citation validation and patch format.");
 
 static void Require(bool condition, string description)
 {
