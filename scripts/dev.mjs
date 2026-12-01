@@ -5,7 +5,7 @@ if (build.error) console.error(build.error.message);
 if (build.status !== 0) process.exit(build.status ?? 1);
 
 const processes = [
-  spawn('dotnet', ['bin/Debug/net9.0/RepoMeridian.dll', '--urls', 'http://127.0.0.1:5098'], { cwd: 'server', stdio: 'inherit' }),
+  spawn('dotnet', ['bin/Debug/net10.0/RepoMeridian.dll', '--urls', 'http://127.0.0.1:5098'], { cwd: 'server', stdio: 'inherit' }),
   spawn(process.execPath, ['node_modules/vite/bin/vite.js'], { stdio: 'inherit' }),
 ];
 

@@ -3,6 +3,7 @@ dist/
 bin/
 obj/
 .local/
+.netlify/
 *.user
 TestResults/
 *.pem

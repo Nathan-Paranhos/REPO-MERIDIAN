@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.DataProtection;
 using RepoMeridian;
 
 var builder = WebApplication.CreateBuilder(args);
+var proxySecret = HostedProxy.Configure(builder.Configuration);
 var webRoot = Path.GetFullPath(Path.Combine(builder.Environment.ContentRootPath, "..", "dist"));
 if (Directory.Exists(webRoot)) builder.Environment.WebRootFileProvider = new Microsoft.Extensions.FileProviders.PhysicalFileProvider(webRoot);
 builder.WebHost.UseUrls(builder.Configuration["urls"] ?? "http://127.0.0.1:5098");
@@ -75,10 +76,17 @@ if (Directory.Exists(webRoot))
     app.UseDefaultFiles(new DefaultFilesOptions { FileProvider = files });
     app.UseStaticFiles(new StaticFileOptions { FileProvider = files });
 }
+if (proxySecret is not null) app.UseHostedProxy(proxySecret);
 app.UseRouting();
 app.UseWorkspaceAccess();
 app.UseRateLimiter();
 app.MapAccounts();
+
+app.MapGet("/healthz", async (ImportStore store, CancellationToken ct) =>
+{
+    await using var connection = await store.Open(ct);
+    return Results.Ok(new { status = "ready" });
+});
 
 app.MapPost("/api/imports", async (HttpContext context, ImportRequest data, ImportStore store, CancellationToken ct) =>
 {

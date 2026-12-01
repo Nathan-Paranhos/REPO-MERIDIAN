@@ -4,11 +4,13 @@ Canvas local de arquitetura em modo leitura para repositórios públicos do GitH
 
 [Arquitetura técnica](docs/arquitetura.md) · [GitHub App e mTLS](docs/integracoes.md) · [Validação com SentinelMCP e capturas](docs/validacao-sentinelmcp.md)
 
+[Deploy no Netlify com API persistente](docs/deploy-netlify.md)
+
 ![Fluxo do SentinelMCP com a rota MCP, o handler e as evidências no SHA importado](docs/images/01-sentinelmcp-fluxo.png)
 
 ## Subir localmente
 
-Use Node.js 22.12 ou posterior, npm e SDK .NET 9.
+Use Node.js 22.12 ou posterior, npm e SDK .NET 10.
 
 ~~~sh
 npm ci

@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: repomeridian-api
+    runtime: docker
+    branch: main
+    plan: starter
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /healthz
+    disk:
+      name: meridian-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: Meridian__ProxySecret
+        sync: false

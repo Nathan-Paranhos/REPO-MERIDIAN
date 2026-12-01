@@ -7,8 +7,9 @@
   "scripts": {
     "dev": "node scripts/dev.mjs",
     "web": "vite",
-    "build": "tsc --noEmit && vite build && dotnet build server/RepoMeridian.csproj",
-    "test": "node --test tests/analyzer.test.mjs tests/api.test.mjs && dotnet run --project tests/RepoMeridian.CSharpChecks",
+    "build:web": "tsc --noEmit && vite build",
+    "build": "npm run build:web && dotnet build server/RepoMeridian.csproj",
+    "test": "node --test tests/analyzer.test.mjs tests/api.test.mjs tests/netlify.test.mjs && dotnet run --project tests/RepoMeridian.CSharpChecks",
     "test:browser": "node --test tests/browser.test.mjs tests/workspace.browser.test.mjs",
     "test:sentinel": "node scripts/verify-sentinel.mjs",
     "start": "dotnet run --project server/RepoMeridian.csproj --no-build -- --urls http://127.0.0.1:5098"

@@ -1,0 +1,11 @@
+**
+!package.json
+!package-lock.json
+!server/
+!server/*.csproj
+!server/*.cs
+!analyzer/
+!analyzer/*.mjs
+!fixtures/
+!fixtures/orders/
+!fixtures/orders/**

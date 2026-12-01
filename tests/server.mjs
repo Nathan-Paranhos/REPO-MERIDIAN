@@ -11,8 +11,8 @@ import { randomUUID } from 'node:crypto';
 const serverDir = fileURLToPath(new URL('../server/', import.meta.url));
 const cookies = new Map();
 
-export async function testServer(t, { brokenNetwork = false, postgres = '', account = true } = {}) {
-  const dll = join(serverDir, 'bin', 'Debug', 'net9.0', 'RepoMeridian.dll');
+export async function testServer(t, { brokenNetwork = false, postgres = '', account = true, proxySecret = '' } = {}) {
+  const dll = join(serverDir, 'bin', 'Debug', 'net10.0', 'RepoMeridian.dll');
   await access(dll).catch(() => { throw new Error('Execute npm run build antes dos testes de integração.'); });
   const temp = await mkdtemp(join(tmpdir(), 'rm-test-'));
   const reservation = createServer().listen(0, '127.0.0.1');
@@ -23,6 +23,7 @@ export async function testServer(t, { brokenNetwork = false, postgres = '', acco
     cwd: serverDir,
     env: { ...process.env, ConnectionStrings__Meridian: postgres, Meridian__Database: join(temp, 'test.db'),
       Meridian__KeyDirectory: join(temp, 'keys'), Meridian__LegacyClaimPath: join(temp, 'claim.txt'),
+      Meridian__ProxySecret: proxySecret,
       ...(brokenNetwork ? { HTTPS_PROXY: 'http://127.0.0.1:1', NO_PROXY: '' } : {}) },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
@@ -38,7 +39,7 @@ export async function testServer(t, { brokenNetwork = false, postgres = '', acco
 
   for (let attempt = 0; attempt < 120; attempt++) {
     if (child.exitCode !== null) break;
-    const ready = await fetch(base + '/api/auth/session', { signal: AbortSignal.timeout(750) }).catch(() => null);
+    const ready = await fetch(base + '/healthz', { signal: AbortSignal.timeout(750) }).catch(() => null);
     if (ready?.ok) {
       if (account) {
         const response = await fetch(base + '/api/auth/register', {
