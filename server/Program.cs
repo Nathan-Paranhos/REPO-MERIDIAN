@@ -1,4 +1,5 @@
 using System.Net;
+using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.DataProtection;
 using RepoMeridian;
 
@@ -8,6 +9,18 @@ if (Directory.Exists(webRoot)) builder.Environment.WebRootFileProvider = new Mic
 builder.WebHost.UseUrls(builder.Configuration["urls"] ?? "http://127.0.0.1:5098");
 builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = 1024 * 1024);
 builder.Services.AddSingleton<ImportStore>();
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddSingleton<AccountStore>();
+builder.Services.AddRateLimiter(options =>
+{
+    options.OnRejected = async (context, ct) => await AccountApi.Error("access_limited",
+        "Muitas tentativas. Aguarde um minuto e tente novamente.", 429).ExecuteAsync(context.HttpContext);
+    options.AddPolicy("account-access", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.Connection.RemoteIpAddress?.ToString() ?? "local", _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = 15, Window = TimeSpan.FromMinutes(1), QueueLimit = 0
+        }));
+});
 builder.Services.AddSingleton<WorkspaceStore>();
 builder.Services.AddScoped<ReviewWorkspace>();
 builder.Services.AddScoped<AiWorkspace>();
@@ -48,6 +61,7 @@ builder.Services.AddHostedService<ImportWorker>();
 
 var app = builder.Build();
 await app.Services.GetRequiredService<ImportStore>().Initialize(CancellationToken.None);
+await app.Services.GetRequiredService<AccountStore>().Initialize(CancellationToken.None);
 app.Use(async (context, next) =>
 {
     context.Response.Headers["X-Content-Type-Options"] = "nosniff";
@@ -61,11 +75,13 @@ if (Directory.Exists(webRoot))
     app.UseDefaultFiles(new DefaultFilesOptions { FileProvider = files });
     app.UseStaticFiles(new StaticFileOptions { FileProvider = files });
 }
+app.UseRouting();
+app.UseWorkspaceAccess();
+app.UseRateLimiter();
+app.MapAccounts();
 
 app.MapPost("/api/imports", async (HttpContext context, ImportRequest data, ImportStore store, CancellationToken ct) =>
 {
-    if (context.Request.Headers["X-RepoMeridian"] != "1")
-        return Results.Json(new { code = "client_required", error = "Use o formulário de importação do RepoMeridian." }, statusCode: 403);
     try
     {
         var job = await store.Enqueue(ImportInput.Validate(data), ct);

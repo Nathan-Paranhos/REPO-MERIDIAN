@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
-import { testServer } from './server.mjs';
+import { openWorkspace, testServer } from './server.mjs';
 
 const useGitHub = process.env.MERIDIAN_TEST_GITHUB === '1';
 const github = 'https://github.com/octokit/plugin-retry.js';
@@ -19,6 +19,54 @@ async function clickEdge(page, edge) {
   await page.mouse.click(points.x, points.y);
 }
 
+test('public landing opens registration and restores the account after signing in again', { timeout: 60_000 }, async (t) => {
+  const base = await testServer(t, { account: false });
+  const browser = await chromium.launch({ channel: process.env.MERIDIAN_TEST_BROWSER || undefined });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 1440, height: 960 } });
+  const issues = [];
+  page.on('pageerror', issue => issues.push(issue.message));
+  await page.goto(base);
+  await waitVisible(page.getByRole('heading', { name: 'Um norte para entender o código.' }));
+  const brand = page.locator('iframe[title="Abertura da marca RepoMeridian"]');
+  await waitVisible(brand);
+  await waitVisible(page.frameLocator('iframe[title="Abertura da marca RepoMeridian"]').locator('svg').first());
+  await page.getByRole('link', { name: 'Entrar', exact: true }).click();
+  await waitVisible(page.getByRole('heading', { name: 'Entre no seu workspace' }));
+  await page.getByRole('button', { name: 'Criar conta', exact: true }).click();
+  await waitVisible(page.getByRole('heading', { name: 'Crie sua conta' }));
+  const username = 'browser-fixture';
+  const password = 'browser-fixture-password';
+  await page.getByLabel('Nome de usuário').fill(username);
+  await page.getByLabel('Senha', { exact: true }).fill(password);
+  await page.getByLabel('Confirmar senha').fill('incompatible-fixture-password');
+  await page.getByRole('button', { name: 'Cadastrar e entrar' }).click();
+  await waitVisible(page.getByRole('alert').getByText('As duas senhas precisam ser iguais.'));
+  await page.getByLabel('Confirmar senha').fill(password);
+  await page.getByRole('button', { name: 'Cadastrar e entrar' }).click();
+  const heading = page.getByRole('heading', { name: 'Entenda seu repositório' });
+  await waitVisible(heading);
+  await page.getByRole('button', { name: 'Pular abertura' }).click();
+  await page.getByRole('button', { name: 'Sair da conta' }).click();
+  await waitVisible(page.getByRole('heading', { name: 'Entre no seu workspace' }));
+  await page.getByLabel('Nome de usuário').fill(username);
+  await page.getByLabel('Senha', { exact: true }).fill(password);
+  await page.getByRole('button', { name: 'Entrar no workspace' }).click();
+  await waitVisible(heading);
+  await page.reload();
+  await waitVisible(heading);
+  assert.deepEqual(issues, []);
+
+  const mobile = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce', isMobile: true });
+  await mobile.goto(base);
+  await waitVisible(mobile.getByRole('heading', { name: 'Um norte para entender o código.' }));
+  assert.equal(await mobile.locator('iframe').isVisible(), false);
+  assert.equal(await mobile.evaluate(() => document.documentElement.scrollWidth), 390);
+  await mobile.getByRole('link', { name: 'Entrar', exact: true }).click();
+  await waitVisible(mobile.getByRole('heading', { name: 'Entre no seu workspace' }));
+  assert.equal(await mobile.evaluate(() => document.documentElement.scrollWidth), 390);
+});
+
 test('desktop and mobile canvas through the normal import form', { timeout: 105_000 }, async (t) => {
   const base = await testServer(t);
   const browser = await chromium.launch({ channel: process.env.MERIDIAN_TEST_BROWSER || undefined });
@@ -26,7 +74,7 @@ test('desktop and mobile canvas through the normal import form', { timeout: 105_
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
-  await page.goto(base);
+  await openWorkspace(page, base);
   const url = page.getByLabel('URL do repositório');
   const branch = page.getByLabel('Branch', { exact: true });
   const submit = page.getByRole('button', { name: 'Importar e abrir canvas' });
@@ -36,7 +84,7 @@ test('desktop and mobile canvas through the normal import form', { timeout: 105_
   const picker = page.getByRole('group', { name: 'Vista do snapshot' });
 
   const reduced = await browser.newPage({ reducedMotion: 'reduce' });
-  await reduced.goto(base);
+  await openWorkspace(reduced, base);
   await waitVisible(reduced.getByRole('heading', { name: 'Importar repositório' }));
   assert.equal(await reduced.locator('.intro iframe').count(), 0);
   await waitVisible(reduced.locator('.intro img'));
@@ -65,7 +113,7 @@ test('desktop and mobile canvas through the normal import form', { timeout: 105_
     await waitVisible(link);
     assert.match(await link.getAttribute('href'), new RegExp('/blob/' + githubSha + '/.+#L\\d+-L\\d+$'));
     const ref = new URL((await selectedProof).url()).pathname.split('/');
-    githubEvidence = { sha: githubSha, url: new URL('/?snapshot=' + ref[3] + '&evidence=' + ref[5], base) };
+    githubEvidence = { sha: githubSha, url: new URL('/workspace.html?snapshot=' + ref[3] + '&evidence=' + ref[5], base) };
     const connection = page.locator('.react-flow__edge').first();
     await connection.press('Enter');
     await waitVisible(inspector.getByText('Origem', { exact: true }));
@@ -129,14 +177,17 @@ test('desktop and mobile canvas through the normal import form', { timeout: 105_
     assert.equal(await info.getAttribute('title'), sha);
   }
   const mobile = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce', isMobile: true, hasTouch: true });
-  await mobile.goto(base);
+  await openWorkspace(mobile, base);
   await waitVisible(mobile.getByRole('region', { name: 'Elementos em lista' }));
   assert.equal(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   await mobile.getByRole('button', { name: /^POST \/orders src\/api/ }).click();
   await waitVisible(mobile.locator('#evidence-panel').getByText('L6–L9'));
 
   const direct = await browser.newPage();
-  await direct.goto(new URL(fixed, base).href);
+  await openWorkspace(direct, base, fixed);
+  await waitVisible(direct.locator('#evidence-panel').getByText('src/api.ts', { exact: true }).first());
+  await direct.goto(new URL('/' + new URL(fixed, base).search, base).href);
+  await direct.waitForURL(new URL(fixed, base).href);
   await waitVisible(direct.locator('#evidence-panel').getByText('src/api.ts', { exact: true }).first());
   const invalid = new URL(fixed, base);
   invalid.searchParams.set('evidence', 'toString');

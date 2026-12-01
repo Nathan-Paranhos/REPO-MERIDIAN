@@ -19,7 +19,8 @@ internal static class Json
 internal sealed record ImportRequest(string? Url, string? Branch, string? Mode);
 internal sealed record ImportTarget(string Mode, string Repository, string Branch, string? Url);
 internal sealed record ImportJob(string Id, ImportTarget Target, string Status, string Stage, string? Sha,
-    int? Done, int? Total, string? SnapshotId, string? ErrorCode, string? Error, string? LeaseToken, int Attempt);
+    int? Done, int? Total, string? SnapshotId, string? ErrorCode, string? Error, string? LeaseToken, int Attempt,
+    string WorkspaceId = AccountStore.Legacy);
 internal sealed record ImportProgress(string Stage, string? Sha = null, int? Done = null, int? Total = null);
 internal sealed record SourceFile(string Path, string Text, string Hash, string Language);
 internal sealed record SourceRevision(string Repository, string? Url, string Sha, SourceFile[] Files, Inventory Inventory);

@@ -34,7 +34,7 @@ function SourceCard({ snapshot, id, expanded }: { snapshot: Snapshot; id: string
   const source = evidenceAt(snapshot, id);
   const [open, setOpen] = useState(expanded);
   if (!source) return <SourceExcerpt snapshot={snapshot} id={id} />;
-  const link = './?snapshot=' + snapshot.id + '&evidence=' + encodeURIComponent(id);
+  const link = '/workspace.html?snapshot=' + snapshot.id + '&evidence=' + encodeURIComponent(id);
   return <div className="source-card">
     <div className="source-title"><FileText size={15} aria-hidden="true" /><span><strong>{source.path}</strong><small>{linesLabel(source)}</small></span></div>
     <Status state={source.state} />

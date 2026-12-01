@@ -1,9 +1,57 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { finished, postImport, testServer } from './server.mjs';
+import { fetchForTest as fetch, finished, postImport, testServer } from './server.mjs';
 
 const postgres = process.env.MERIDIAN_TEST_POSTGRES ?? '';
 const latest = (base) => fetch(base + '/api/snapshots/latest').then(response => response.json());
+
+test('accounts persist access, revoke sessions and isolate snapshots and jobs', async (t) => {
+  const base = await testServer(t, { postgres, account: false });
+  const raw = globalThis.fetch;
+  const password = 'fixture-only-password';
+  const suffix = new URL(base).port;
+  const username = 'Account-' + suffix;
+  const session = (cookie) => (url, init = {}) => {
+    const headers = new Headers(init.headers);
+    headers.set('Cookie', cookie);
+    return raw(url, { ...init, headers });
+  };
+  const auth = (action, body, request = raw) => request(base + '/api/auth/' + action, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', 'X-RepoMeridian': '1' }, body: JSON.stringify(body),
+  });
+  const cookie = (response) => response.headers.get('set-cookie').split(';')[0];
+  const snapshots = base + '/api/snapshots/';
+  assert.equal((await raw(snapshots + 'latest')).status, 401);
+  assert.equal((await raw(base + '/api/auth/register', { method: 'POST' })).status, 403);
+  const signedUp = await auth('register', { username, password });
+  assert.equal(signedUp.status, 200);
+  assert.match(signedUp.headers.get('set-cookie'), /; samesite=strict; httponly/i);
+  assert.equal(signedUp.headers.get('cache-control'), 'no-store');
+  const account = (await signedUp.json()).user;
+  assert.equal(account.username, username);
+  assert.equal(account.operatorAccess, false);
+  const asFirst = session(cookie(signedUp));
+  assert.equal((await auth('register', { username: username.toLowerCase(), password })).status, 409);
+  const other = await auth('register', { username: 'Other-' + suffix, password });
+  assert.equal(other.status, 200);
+  const asOther = session(cookie(other));
+  const demo = await postImport(base, { mode: 'demo', branch: 'main' }, asFirst);
+  assert.equal(demo.status, 202);
+  const done = await finished(base, demo.body.id, asFirst);
+  assert.equal(done.status, 'completed', done.error);
+  assert.equal(await (await asOther(snapshots + 'latest')).json(), null);
+  assert.equal((await asOther(snapshots + done.snapshotId)).status, 404);
+  assert.equal((await asOther(base + '/api/imports/' + demo.body.id)).status, 404);
+  assert.equal((await asOther(base + '/api/workspace/snapshots/' + done.snapshotId + '/ideas')).status, 404);
+
+  assert.equal((await auth('logout', {}, asFirst)).status, 200);
+  assert.equal((await asFirst(snapshots + 'latest')).status, 401);
+  assert.equal((await auth('login', { username, password: 'wrong-fixture-password' })).status, 401);
+  const signedIn = await auth('login', { username: username.toLowerCase(), password });
+  assert.equal(signedIn.status, 200);
+  assert.deepEqual((await signedIn.json()).user, account);
+  assert.equal((await (await session(cookie(signedIn))(snapshots + 'latest')).json()).id, done.snapshotId);
+});
 
 test('API preserves the same snapshot on invalid input, missing branch and failed network import', async (t) => {
   const base = await testServer(t, { brokenNetwork: true, postgres });

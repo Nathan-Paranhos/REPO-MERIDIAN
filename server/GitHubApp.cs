@@ -14,7 +14,7 @@ internal sealed class GitHubFailure(HttpStatusCode status) : Exception("GitHub r
 
 internal sealed record GitHubConnection(bool Configured, string Repository, string? Reason);
 
-internal sealed class GitHubApp(IConfiguration config, IHttpClientFactory http)
+internal sealed class GitHubApp(IConfiguration config, IHttpClientFactory http, ImportStore? imports = null)
 {
     private readonly string? app = config["Meridian:GitHubApp:ClientId"] ?? config["Meridian:GitHubApp:AppId"];
     private readonly string? privateKey = config["Meridian:GitHubApp:PrivateKeyPath"];
@@ -26,6 +26,8 @@ internal sealed class GitHubApp(IConfiguration config, IHttpClientFactory http)
     {
         if (snapshot.Mode != "github")
             return new(false, snapshot.Repository, "Abra um repositório do GitHub para preparar a publicação.");
+        if (imports is not null && imports.CurrentWorkspace != AccountStore.Legacy)
+            return new(false, snapshot.Repository, "O GitHub App do servidor está reservado à conta operadora.");
         if (string.IsNullOrWhiteSpace(app) || string.IsNullOrWhiteSpace(privateKey) ||
             !Path.IsPathFullyQualified(privateKey) || !File.Exists(privateKey))
             return new(false, snapshot.Repository, "Configure o ID e o caminho da chave PEM do GitHub App no servidor.");

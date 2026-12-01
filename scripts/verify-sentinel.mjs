@@ -5,6 +5,9 @@ import { chromium } from 'playwright';
 
 const base = process.env.MERIDIAN_BASE_URL || 'http://127.0.0.1:5173';
 const screenshotDir = process.env.MERIDIAN_SCREENSHOTS_DIR;
+const username = process.env.MERIDIAN_TEST_USERNAME;
+const password = process.env.MERIDIAN_TEST_PASSWORD;
+if (!username || !password) throw new Error('Defina MERIDIAN_TEST_USERNAME e MERIDIAN_TEST_PASSWORD para uma conta local de teste.');
 const repository = 'Nathan-Paranhos/SentinelMCP';
 const routeName = 'GET, POST, DELETE /mcp';
 const topologyName = 'RepositorioSentinelPostgreSql → IRepositorioDecisao, Declara interface';
@@ -15,7 +18,10 @@ try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 960 }, deviceScaleFactor: 1, reducedMotion: 'reduce' });
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
-  await page.goto(base);
+  await page.goto(new URL('/workspace.html', base).href);
+  await page.getByLabel('Nome de usuário', { exact: true }).fill(username);
+  await page.getByLabel('Senha', { exact: true }).fill(password);
+  await page.getByRole('button', { name: 'Entrar no workspace' }).click();
   await page.locator('.import-form, .snapshot-meta').first().waitFor();
   const newImport = page.getByRole('button', { name: 'Nova importação' });
   if (await newImport.isVisible()) await newImport.click();
@@ -86,9 +92,10 @@ try {
   await page.getByRole('heading', { name: 'Cobertura do snapshot' }).waitFor();
   await page.getByText('Arquivos C#', { exact: true }).waitFor();
   const mobile = await browser.newPage({
-    viewport: { width: 412, height: 915 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true, reducedMotion: 'reduce'
+    viewport: { width: 412, height: 915 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true, reducedMotion: 'reduce',
+    storageState: await page.context().storageState()
   });
-  await mobile.goto(base);
+  await mobile.goto(new URL('/workspace.html', base).href);
   await mobile.getByRole('region', { name: 'Elementos em lista' }).waitFor();
   await mobile.getByRole('searchbox', { name: 'Filtrar mapa' }).fill('/mcp');
   await mobile.getByRole('button', { name: /^GET, POST, DELETE \/mcp / }).first().click();

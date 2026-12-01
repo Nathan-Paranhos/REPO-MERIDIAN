@@ -42,6 +42,8 @@ export const kindLabel: Record<string, string> = {
 export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch('/api' + path, init);
   if (!response.ok) {
+    if (response.status === 401 && !path.startsWith('/auth/'))
+      window.dispatchEvent(new Event('repomeridian-session-expired'));
     const details = await response.json().catch(() => null);
     throw new Error(details?.error ?? 'O serviço local está indisponível. Tente novamente.');
   }

@@ -15,7 +15,7 @@ npm ci
 npm run dev
 ~~~
 
-Abra [127.0.0.1:5173](http://127.0.0.1:5173). O comando inicia a interface Vite e a API local na porta 5098. Use `npm.cmd` no PowerShell se a política de execução bloquear `npm.ps1`.
+Abra [127.0.0.1:5173](http://127.0.0.1:5173) para ver a página inicial. Clique em **Entrar** e use **Criar conta** para escolher um usuário e uma senha de pelo menos 10 caracteres. O comando inicia a interface Vite e a API local na porta 5098. Use `npm.cmd` no PowerShell se a política de execução bloquear `npm.ps1`.
 
 Para servir a interface compilada pela própria API, execute os comandos abaixo.
 
@@ -26,9 +26,15 @@ npm start
 
 Abra [127.0.0.1:5098](http://127.0.0.1:5098). O estado local fica em `.local/meridian.db`. Use `Meridian__Database` para apontar para outro arquivo SQLite.
 
+### Acesso e dados anteriores
+
+Cada conta acessa suas próprias importações, ideias, rascunhos e configurações de IA. O banco guarda o hash da senha e o hash da sessão. **Sair da conta**, no rodapé da barra lateral, encerra a sessão no servidor.
+
+Se já havia dados locais ou integrações de servidor configuradas, a API cria `.local/legacy-claim.txt` no primeiro início desta versão. Para recuperar esse workspace, na tela **Criar conta**, abra **Vincular workspace anterior ou integrações do servidor** e informe o código local ao cadastrar sua conta. O vínculo é de uso único. Um cadastro sem o código começa com um workspace vazio. Para outra instalação, `Meridian__LegacyClaimPath` permite escolher um arquivo de código específico do banco em uso.
+
 ### PostgreSQL
 
-A API cria as tabelas de snapshots, fila de importação e outbox ao iniciar. Para usar PostgreSQL local, execute `docker compose up -d postgres` ou use uma instância local com um banco vazio. Configure a conexão antes de iniciar o app.
+A API cria as tabelas de contas, sessões, snapshots, fila de importação e outbox ao iniciar. Para usar PostgreSQL local, execute `docker compose up -d postgres` ou use uma instância local com um banco vazio. Configure a conexão antes de iniciar o app.
 
 ~~~powershell
 $env:ConnectionStrings__Meridian = 'Host=127.0.0.1;Port=54329;Database=meridian;Username=meridian;Password=meridian-local'
@@ -68,14 +74,17 @@ npx playwright install chromium
 npm run test:browser
 ~~~
 
-Os testes de API usam SQLite temporário. Os testes C# verificam a resolução estática com fontes de teste em memória. Para exercitar a interface, o Playwright usa Chromium por padrão. Defina `MERIDIAN_TEST_BROWSER=chrome` para usar o Chrome instalado e `MERIDIAN_TEST_GITHUB=1` para incluir o repositório público de regressão. Para repetir os testes de API em PostgreSQL, aponte `MERIDIAN_TEST_POSTGRES` para um banco temporário vazio.
+Os testes de API usam SQLite temporário e verificam cadastro, login, saída e isolamento das contas. As checagens C# incluem análise estática e migração de um workspace anterior. Para exercitar a interface, o Playwright usa Chromium por padrão. Defina `MERIDIAN_TEST_BROWSER=chrome` para usar o Chrome instalado e `MERIDIAN_TEST_GITHUB=1` para incluir o repositório público de regressão. Para repetir os testes de API em PostgreSQL, aponte `MERIDIAN_TEST_POSTGRES` para um banco temporário vazio.
 
-Com `npm run dev` em execução, rode `npm run test:sentinel` para importar o SentinelMCP pelo formulário, conferir o caminho de `/mcp`, a conexão de topologia e a preservação do snapshot em caso de branch ausente. Consulte os [passos para gerar novas capturas](docs/validacao-sentinelmcp.md).
+Com `npm run dev` em execução, rode `npm run test:sentinel` com as credenciais de uma conta local de teste para importar o SentinelMCP pelo formulário, conferir o caminho de `/mcp`, a conexão de topologia e a preservação do snapshot em caso de branch ausente. Consulte os [passos para gerar novas capturas](docs/validacao-sentinelmcp.md).
 
 ## Arquivos principais
 
 | Caminho | Responsabilidade |
 | --- | --- |
+| [index.html](index.html), [web/landing.css](web/landing.css) | Página inicial, apresentação do produto e abertura da marca |
+| [workspace.html](workspace.html), [web/Access.tsx](web/Access.tsx) | Entrada do workspace, cadastro, login e estado da sessão |
+| [server/AccountApi.cs](server/AccountApi.cs), [server/AccountStore.cs](server/AccountStore.cs) | Sessões, senhas com hash e vínculo do workspace anterior |
 | [web/main.tsx](web/main.tsx), [web/Canvas.tsx](web/Canvas.tsx), [web/Inspector.tsx](web/Inspector.tsx) | Importação, navegação e conferência de evidências |
 | [web/Workspace.tsx](web/Workspace.tsx) | Formulários de ideias, revisão, editor local e assistência no contexto das evidências |
 | [server/WorkspaceApi.cs](server/WorkspaceApi.cs), [server/ReviewWorkspace.cs](server/ReviewWorkspace.cs), [server/AiWorkspace.cs](server/AiWorkspace.cs) | Ideias persistentes, aprovação de diffs e configuração de provedores |

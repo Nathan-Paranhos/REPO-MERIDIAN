@@ -1,14 +1,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
-import { testServer } from './server.mjs';
+import { openWorkspace, testServer } from './server.mjs';
 
 test('sidebar, progress, ideas, BYOK settings and editor through the browser', { timeout: 90000 }, async t => {
   const base = await testServer(t);
   const browser = await chromium.launch({ channel: process.env.MERIDIAN_TEST_BROWSER || undefined });
   t.after(() => browser.close());
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
-  await page.goto(base);
+  await openWorkspace(page, base);
   await page.getByRole('button', { name: 'Ver animação do RepoMeridian' }).click();
   const brand = page.getByRole('dialog', { name: 'Abertura do RepoMeridian' });
   await brand.waitFor();
@@ -79,7 +79,7 @@ test('sidebar, progress, ideas, BYOK settings and editor through the browser', {
   assert.equal(await page.locator('.snapshot-meta').getAttribute('title'), sha);
 
   const mobile = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: 'reduce' });
-  await mobile.goto(base);
+  await openWorkspace(mobile, base);
   await mobile.getByRole('button', { name: 'Expandir barra lateral' }).click();
   await mobile.getByRole('button', { name: 'Ideias', exact: true }).click();
   await mobile.getByRole('heading', { name: 'Alinhar retorno ao contrato', exact: true }).waitFor();

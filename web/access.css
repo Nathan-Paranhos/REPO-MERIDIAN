@@ -1,0 +1,52 @@
+body { margin: 0; }
+.access-page *, .access-page *::before, .access-page *::after { box-sizing: border-box; }
+.session-loading {
+  min-height: 100svh; margin: 0; display: grid; place-content: center; justify-items: center; gap: 14px;
+  background: #fdfaf8; color: #66535e; font: 550 .9rem/1.5 system-ui, sans-serif;
+}
+.session-loading img { height: auto; max-width: 75vw; animation: session-brand-in .45s ease-out both; }
+@keyframes session-brand-in { from { opacity: .15; transform: translateY(5px); } to { opacity: 1; transform: none; } }
+.access-page { min-height: 100svh; color: #24191f; background: #fdfaf8; font-family: system-ui, sans-serif; }
+.access-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-inline: auto;
+  width: min(1100px, calc(100% - 48px)); min-height: 74px; border-bottom: 1px solid #e8d9df; }
+.access-head img, .access-intro img { display: block; height: auto; max-width: 100%; }
+.access-back { display: inline-flex; align-items: center; gap: 5px; color: #701c3b; font-size: .82rem; font-weight: 600; text-decoration: none; }
+.access-layout { width: min(965px, calc(100% - 48px)); margin-inline: auto; padding: 60px 0 62px;
+  display: grid; align-items: start; grid-template-columns: .83fr 1fr; gap: 22px; }
+.access-intro { min-height: 375px; display: flex; flex-direction: column; justify-content: flex-end; border-radius: 16px;
+  color: #fff; background: linear-gradient(153deg, #601633, #701c3b 63%, #87264e); padding: clamp(20px, 3.6vw, 42px); }
+.access-intro img { margin-bottom: auto; }
+.access-intro h2 { margin: 30px 0 7px; font: 500 clamp(2rem, 3.8vw, 3.4rem)/1 Georgia, serif; letter-spacing: -.035em; max-width: 11ch; }
+.access-intro p, .access-card > p, .access-recovery p { margin: 0; font-size: .91rem; line-height: 1.52; }
+.access-intro p { color: #f4dce6; margin-top: 7px; }
+.access-card { padding: clamp(18px, 3.2vw, 36px); background: #fff; border: 1px solid #e8d9df; border-radius: 16px; min-width: 0; }
+.access-toggle { display: inline-flex; align-items: center; padding: 3px; gap: 3px; border: 1px solid #efdee5; border-radius: 8px; background: #faf4f7; }
+.access-toggle button { border: 0; background: transparent; padding: 7px 10px; color: #66535e; border-radius: 5px; cursor: pointer;
+  font: 650 .83rem/1.3 system-ui, sans-serif; }
+.access-toggle button[aria-pressed=true] { background: #701c3b; color: #fff; }
+.access-card h1 { margin: 18px 0 5px; font-size: clamp(1.4rem, 3vw, 1.95rem); line-height: 1.12; letter-spacing: -.04em; }
+.access-card > p, .access-recovery p { color: #66535e; }
+.access-card form { margin-top: 18px; display: grid; gap: 12px; }
+.access-card label { display: grid; gap: 4px; font-size: .83rem; font-weight: 650; }
+.access-card input { box-sizing: border-box; width: 100%; min-height: 42px; color: #24191f; background: #fff; border: 1px solid #dacbd2;
+  border-radius: 7px; padding: 8px 10px; font: inherit; font-weight: 400; }
+.access-card input:focus-visible, .access-page button:focus-visible, .access-page a:focus-visible { outline: 2px solid #701c3b; outline-offset: 3px; }
+.access-action { min-height: 42px; justify-self: start; display: inline-flex; align-items: center; gap: 9px; padding: 8px 14px; background: #701c3b;
+  color: #fff; border: 0; border-radius: 7px; cursor: pointer; font: 650 .85rem/1.3 system-ui, sans-serif; }
+.access-action:disabled { opacity: .65; cursor: wait; }
+.access-card .access-foot { display: flex; align-items: center; gap: 6px; margin-top: 15px; font-size: .77rem; }
+.access-error, .access-recovery { margin: 0; padding: 8px 9px; border: 1px solid #ecd2df; border-radius: 7px; background: #fdf3f7; }
+.access-error { color: #701c3b; font-size: .83rem; }
+.access-recovery summary { cursor: pointer; color: #701c3b; font-size: .79rem; font-weight: 650; }
+.access-recovery p { font-size: .77rem; margin: 7px 0; }
+@media (max-width: 690px) {
+  .access-head, .access-layout { width: calc(100% - 30px); }
+  .access-head { min-height: 61px; }
+  .access-head img { width: min(150px, 43vw); }
+  .access-layout { grid-template-columns: 1fr; gap: 13px; padding: 22px 0 35px; }
+  .access-intro { min-height: 145px; }
+  .access-intro img { width: 147px; }
+  .access-intro h2 { max-width: none; margin-top: 19px; }
+  .access-intro p { font-size: .83rem; }
+}
+@media (prefers-reduced-motion: reduce) { .session-loading img { animation: none; } }

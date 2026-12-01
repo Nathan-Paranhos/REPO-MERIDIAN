@@ -10,9 +10,6 @@ internal static class WorkspaceApi
         var workspace = app.MapGroup("/api/workspace");
         workspace.AddEndpointFilter(async (context, next) =>
         {
-            var request = context.HttpContext.Request;
-            if (!HttpMethods.IsGet(request.Method) && request.Headers["X-RepoMeridian"] != "1")
-                return Problem("client_required", "Use a interface local do RepoMeridian.", 403);
             try { return await next(context); }
             catch (WorkspaceProblem failure) { return Problem(failure.Code, failure.Message, failure.Status); }
             catch (ImportProblem failure) { return Problem(failure.Code, failure.Message, 502); }

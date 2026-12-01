@@ -70,6 +70,7 @@ Require(UnifiedPatch.Create("src/a.ts", "version a", "version b\n").Contains("\\
 Console.WriteLine("Workspace checks passed. Provider adapters, citation validation and patch format.");
 await PublicationChecks.Run();
 await InternalAiChecks.Run();
+await AccountChecks.Run();
 
 static void Require(bool condition, string description)
 {

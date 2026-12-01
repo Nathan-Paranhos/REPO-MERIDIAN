@@ -50,12 +50,15 @@ npm.cmd ci
 npm.cmd run dev
 ~~~
 
-Em outro terminal PowerShell, execute o teste local com o Chrome instalado. Use outro diretório de saída se quiser preservar as capturas versionadas.
+Cadastre uma conta local de teste pela interface. Em outro terminal PowerShell, execute o teste com o Chrome instalado. Use outro diretório de saída se quiser preservar as capturas versionadas.
 
 ~~~powershell
 $env:MERIDIAN_TEST_BROWSER = 'chrome'
+$env:MERIDIAN_TEST_USERNAME = Read-Host 'Usuário da conta de teste'
+$env:MERIDIAN_TEST_PASSWORD = Read-Host 'Senha da conta de teste' -MaskInput
 $env:MERIDIAN_SCREENSHOTS_DIR = 'docs/images'
 npm.cmd run test:sentinel
+Remove-Item Env:MERIDIAN_TEST_PASSWORD
 ~~~
 
 Por padrão, o teste acessa `http://127.0.0.1:5173`. Configure `MERIDIAN_BASE_URL` para outro endereço local. Para usar o Chromium gerenciado pelo Playwright, instale com `npx playwright install chromium` e execute sem `MERIDIAN_TEST_BROWSER`. O script lê a `main` atual e imprime o SHA, cobertura, contagens e permalinks observados. A branch pode avançar depois do snapshot mostrado neste documento.
@@ -65,8 +68,8 @@ Por padrão, o teste acessa `http://127.0.0.1:5173`. Configure `MERIDIAN_BASE_UR
 | Comando | Cobertura |
 | --- | --- |
 | `npm.cmd run build` | Verificação TypeScript, bundle Vite e compilação ASP.NET Core |
-| `npm.cmd test` | Dez testes Node de análise e API, mais as checagens C# de análise, adaptadores de IA e formato do patch |
-| `npm.cmd run test:browser` | Importação, divergência, evidência, navegação, ideias, configurações, revisão e exportação. Com `MERIDIAN_TEST_GITHUB=1`, inclui `octokit/plugin-retry.js` |
+| `npm.cmd test` | Testes Node de análise e API, mais as checagens C# de análise, conta, migração, adaptadores de IA e formato do patch |
+| `npm.cmd run test:browser` | Landing, cadastro, login, importação, divergência, evidência, navegação, ideias, configurações, revisão e exportação. Com `MERIDIAN_TEST_GITHUB=1`, inclui `octokit/plugin-retry.js` |
 | `node --test tests/api.test.mjs` com `MERIDIAN_TEST_POSTGRES` | Persistência e preservação dos snapshots no PostgreSQL local |
 
 O teste de falha de rede usa um proxy indisponível na API de teste. A demonstração Orders Demo exercita o desacordo entre `201` documentado e `202` escrito no handler sem eleger uma regra vigente.

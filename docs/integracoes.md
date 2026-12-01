@@ -2,6 +2,8 @@
 
 As duas integrações usam configuração do servidor local. Os caminhos de certificados e as chaves privadas ficam no computador que roda a API. A interface mostra o estado da configuração no projeto ativo. Reinicie a API depois de alterar variáveis ou trocar arquivos de credenciais.
 
+Para usar essas credenciais pelo app, entre na conta operadora vinculada com o código local da instalação. Esse vínculo é feito durante o cadastro. Consulte [Acesso e dados anteriores](../README.md#acesso-e-dados-anteriores).
+
 ## GitHub App
 
 Crie um [GitHub App](https://docs.github.com/en/apps/creating-github-apps/registering-a-github-app/registering-a-github-app) com acesso de leitura e escrita em **Contents** e **Pull requests**. Instale o App apenas no repositório que vai receber as propostas e gere uma chave privada PEM.

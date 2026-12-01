@@ -403,6 +403,14 @@ h1 { font-size: clamp(2rem, 3.45vw, 3.32rem); line-height: 1.04; letter-spacing:
 .assist-panel code { overflow-wrap: anywhere; }
 .publication-panel { border-top: 1px solid var(--line); padding-top: 13px; }
 .publication-panel > .small { justify-self: start; }
+.sidebar-foot .rail-label { min-width: 0; overflow-wrap: anywhere; }
+.sidebar-foot .session-exit { margin-inline-start: auto; }
+.rail-collapsed .sidebar-foot > svg { display: none; }
+.rail-collapsed .sidebar-foot .session-exit { margin-inline-start: 0; }
+@media (max-width: 760px) {
+  .sidebar .sidebar-foot { display: flex; margin-top: 8px; padding: 8px 0 0; }
+  .rail-collapsed .sidebar .sidebar-foot { display: none; }
+}
 
 @media (max-width: 925px) { .workspace-grid, .review-grid { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 760px) {

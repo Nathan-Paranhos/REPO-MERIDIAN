@@ -16,15 +16,23 @@ internal sealed record AssistInput(string? Mode, string? Question, string[]? Evi
     AssistTurn[]? History, string? Destination);
 internal sealed record AssistAnswer(string Answer, string? Reason, string? Keep, string? Test, string[]? EvidenceIds);
 
-internal sealed class AiWorkspace(WorkspaceStore records, IDataProtectionProvider protector, IHttpClientFactory clients, InternalAi internalAi)
+internal sealed class AiWorkspace(WorkspaceStore records, IDataProtectionProvider protector, IHttpClientFactory clients, InternalAi internalAi,
+    ImportStore imports)
 {
     private const string ProfileId = "byok";
     private const string OpenAiEndpoint = "https://api.openai.com/v1/responses";
     private const string AnthropicEndpoint = "https://api.anthropic.com/v1/messages";
     private static readonly AiProfile Unconfigured = new("openai", "", false, 768, null);
 
-    private static string Scope(Snapshot? snapshot) => snapshot is null ? "local" :
-        snapshot.Mode + ":" + snapshot.Repository.ToLowerInvariant();
+    private string Scope(Snapshot? snapshot)
+    {
+        var project = snapshot is null ? "local" : snapshot.Mode + ":" + snapshot.Repository.ToLowerInvariant();
+        var workspace = imports.CurrentWorkspace;
+        return workspace == AccountStore.Legacy ? project : workspace + ":" + project;
+    }
+
+    private bool HasInternal => imports.CurrentWorkspace == AccountStore.Legacy && internalAi.Configured;
+    private Uri? InternalDestination => imports.CurrentWorkspace == AccountStore.Legacy ? internalAi.Destination : null;
 
     public async Task<AiPublicProfile> Show(Snapshot? snapshot, CancellationToken ct)
     {
@@ -56,7 +64,7 @@ internal sealed class AiWorkspace(WorkspaceStore records, IDataProtectionProvide
             throw new WorkspaceProblem("invalid_key", "O formato da chave de API é inválido.");
         var stored = input.RemoveKey ? null : key is { Length: > 0 } ? KeyProtection(scope, provider).Protect(key) :
             previous.Provider == provider ? previous.ProtectedKey : null;
-        if (input.Enabled && provider == "internal" && !internalAi.Configured)
+        if (input.Enabled && provider == "internal" && !HasInternal)
             throw new WorkspaceProblem("internal_certificate", "Configure o endpoint HTTPS e um certificado cliente vigente no servidor.", 409);
         if (input.Enabled && provider != "internal" && stored is null && !input.RemoveKey)
             throw new WorkspaceProblem("missing_key", "Cadastre uma chave de API para habilitar o provedor.");
@@ -75,9 +83,9 @@ internal sealed class AiWorkspace(WorkspaceStore records, IDataProtectionProvide
         var settings = record?.Value;
         if (settings is not { Enabled: true } || settings.Provider != "internal" && settings.ProtectedKey is null)
             throw new WorkspaceProblem("ai_disabled", "Configure e habilite um provedor para este projeto.", 409);
-        if (settings.Provider == "internal" && !internalAi.Configured)
+        if (settings.Provider == "internal" && !HasInternal)
             throw new WorkspaceProblem("internal_certificate", "O perfil mTLS está indisponível no servidor.", 409);
-        var destination = internalAi.Destination;
+        var destination = InternalDestination;
         if (settings.Provider == "internal" && request.Destination != destination?.AbsoluteUri)
             throw new WorkspaceProblem("ai_destination_changed", "O destino interno mudou. Confira o endpoint e autorize novamente.", 409);
         if (request.ProfileRevision != record!.Revision)
@@ -132,8 +140,8 @@ internal sealed class AiWorkspace(WorkspaceStore records, IDataProtectionProvide
     {
         var value = record?.Value ?? Unconfigured;
         return new(record?.Revision ?? 0, snapshot?.Repository ?? "Workspace local", value.Provider, value.Model,
-            value.Enabled, value.MaxOutputTokens, value.ProtectedKey is not null, Endpoint(value.Provider, internalAi.Destination) ?? "",
-            internalAi.Configured, internalAi.Destination?.AbsoluteUri);
+            value.Enabled, value.MaxOutputTokens, value.ProtectedKey is not null, Endpoint(value.Provider, InternalDestination) ?? "",
+            HasInternal, InternalDestination?.AbsoluteUri);
     }
 
     private static string? Endpoint(string provider, Uri? internalEndpoint) => provider switch

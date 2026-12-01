@@ -1,14 +1,14 @@
-import { createRoot } from 'react-dom/client';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
   ArrowDownToLine, ArrowRight, BookOpen, ChartNoAxesColumn, ChevronRight, CircleAlert, CodeXml, FileText,
   Check, GitBranch, GitCommitHorizontal, GitFork, Github, Layers3, Lightbulb, List, LockKeyhole,
-  Network, PanelLeftClose, PanelLeftOpen, Pencil, Plus, Search, Settings2, X,
+  LogOut, Network, PanelLeftClose, PanelLeftOpen, Pencil, Plus, Search, Settings2, X,
 } from 'lucide-react';
 import { Diagram, filterGraph, MapList } from './Canvas';
 import { Inspector, Status } from './Inspector';
 import { api, message, type Job, type Lens, type Mode, type Selection, type Snapshot, type View } from './model';
 import type { IdeaDraft, ReviewSeed } from './Workspace';
+import type { Viewer } from './Access';
 import './styles.css';
 
 const jobKey = 'repomeridian:import';
@@ -24,7 +24,6 @@ const views = [
 const mobile = () => window.matchMedia('(max-width: 760px)').matches;
 const commitLink = (snapshot: Snapshot) => snapshot.url ? snapshot.url + '/commit/' + snapshot.sha : undefined;
 const getJobId = () => sessionStorage.getItem(jobKey);
-const initialLink = new URLSearchParams(window.location.search);
 const navigation = [
   { id: 'arquitetura', label: 'Arquitetura', title: '', Icon: Network, description: '' },
   { id: 'ideias', label: 'Ideias', title: 'Ideias do projeto', Icon: Lightbulb, description: 'Registre hipóteses e evidências no snapshot ativo.' },
@@ -75,7 +74,6 @@ function BrandIntro({ onSkip }: { onSkip: () => void }) {
     {playing && <button type="button" onClick={() => { setPlaying(false); onSkip(); }}>Pular abertura <ChevronRight size={15} /></button>}
   </div>;
 }
-
 function ImportProgress({ job }: { job?: Job }) {
   const current = importSteps.findIndex(step => step.id === job?.stage);
   return <section className="import-progress" aria-label="Progresso da importação">
@@ -95,13 +93,14 @@ function ImportProgress({ job }: { job?: Job }) {
   </section>;
 }
 
-function App() {
+export default function App({ viewer, signOut }: { viewer: Viewer; signOut: () => Promise<void> }) {
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [section, setSection] = useState<Section>(() => navigation.find(item => '#' + item.id === location.hash)?.id ?? 'arquitetura');
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem('repomeridian:sidebar') === 'collapsed' || mobile());
   const [ideaSeed, setIdeaSeed] = useState<IdeaDraft | null>(null);
   const [reviewSeed, setReviewSeed] = useState<ReviewSeed | null>(null);
   const [brandPreview, setBrandPreview] = useState(false);
+  const [sessionError, setSessionError] = useState('');
   const [view, setView] = useState<View>(() => mobile() ? 'list' : 'flow');
   const [listLens, setListLens] = useState<Lens>('flow');
   const [selection, setSelection] = useState<Selection | null>(null);
@@ -131,6 +130,7 @@ function App() {
 
   useEffect(() => {
     const controller = new AbortController();
+    const initialLink = new URLSearchParams(window.location.search);
     const requested = initialLink.get('snapshot');
     const path = requested ? '/snapshots/' + encodeURIComponent(requested) : '/snapshots/latest';
     api<Snapshot | null>(path, { signal: controller.signal }).then(result => {
@@ -349,7 +349,11 @@ function App() {
           navigate('arquitetura'); setExpanded(open); if (open) focusForm();
         }}><Plus size={17} aria-hidden="true" /><span className="rail-label">Nova importação</span></button>}
       </div>
-      <div className="sidebar-foot"><LockKeyhole size={16} aria-hidden="true" /><span className="rail-label">Workspace local<small>Snapshot e rascunhos separados</small></span></div>
+      <div className="sidebar-foot"><LockKeyhole size={16} aria-hidden="true" />
+        <span className="rail-label">{viewer.username}<small>Workspace pessoal</small></span>
+        <button type="button" className="icon-button session-exit" aria-label="Sair da conta" title="Sair da conta"
+          onClick={() => { setSessionError(''); void signOut().catch(failure => setSessionError(message(failure))); }}><LogOut size={16} /></button>
+      </div>
     </aside>
     <main id="content" className="main" tabIndex={-1}>
       <div className="breadcrumbs"><span>Workspace</span><ChevronRight size={14} aria-hidden="true" />
@@ -372,6 +376,7 @@ function App() {
       </header>
       {loading && <p role="status">Carregando workspace…</p>}
       {loadingError && <div className="alert" role="alert"><CircleAlert size={18} />{loadingError}</div>}
+      {sessionError && <div className="alert" role="alert"><CircleAlert size={18} />{sessionError}</div>}
       {importing && <ImportProgress job={job} />}
       <Suspense fallback={<p role="status">Carregando área de trabalho…</p>}>
       {!loading && section === 'ideias' && <IdeasPanel key={snapshot?.id} snapshot={snapshot} seed={ideaSeed} onPromote={seed => {
@@ -433,5 +438,3 @@ function App() {
     </main>
   </div>;
 }
-
-createRoot(document.getElementById('root')!).render(<App />);
