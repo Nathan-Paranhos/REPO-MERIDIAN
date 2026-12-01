@@ -26,11 +26,15 @@ test('public landing opens registration and restores the account after signing i
   const page = await browser.newPage({ viewport: { width: 1440, height: 960 } });
   const issues = [];
   page.on('pageerror', issue => issues.push(issue.message));
-  await page.goto(base);
+  const preview = await browser.newPage({ viewport: { width: 1440, height: 960 } });
+  await Promise.all([preview.goto(new URL('../index.html', import.meta.url).href), page.goto(base)]);
+  for (const landing of [preview, page]) {
+    assert.equal(await landing.locator('.home-hero').evaluate(hero => getComputedStyle(hero).display), 'grid');
+    assert.ok(await landing.locator('.home-nav img').evaluate(logo => logo.naturalWidth > 0));
+    await waitVisible(landing.frameLocator('iframe[title="Abertura da marca RepoMeridian"]').locator('svg').first());
+  }
+  await preview.close();
   await waitVisible(page.getByRole('heading', { name: 'Um norte para entender o código.' }));
-  const brand = page.locator('iframe[title="Abertura da marca RepoMeridian"]');
-  await waitVisible(brand);
-  await waitVisible(page.frameLocator('iframe[title="Abertura da marca RepoMeridian"]').locator('svg').first());
   await page.getByRole('link', { name: 'Entrar', exact: true }).click();
   await waitVisible(page.getByRole('heading', { name: 'Entre no seu workspace' }));
   await page.getByRole('button', { name: 'Criar conta', exact: true }).click();

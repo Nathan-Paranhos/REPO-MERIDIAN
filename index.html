@@ -5,12 +5,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#fbf6f5" />
     <meta name="description" content="Explore um repositório por fluxos, topologia e evidências no commit. Do código à revisão em um workspace local." />
-    <link rel="icon" type="image/svg+xml" href="/marca/repomeridian-simbolo.svg" />
-    <link rel="stylesheet" href="/web/landing.css" />
+    <link rel="icon" type="image/svg+xml" href="./public/marca/repomeridian-simbolo.svg" />
+    <link rel="stylesheet" href="./web/landing.css" />
     <title>RepoMeridian · Entenda a arquitetura do seu código</title>
     <script>
       if (new URLSearchParams(location.search).has('snapshot')) {
-        location.replace('/workspace.html' + location.search + location.hash);
+        location.replace('./workspace.html' + location.search + location.hash);
       }
     </script>
   </head>
@@ -18,12 +18,12 @@
     <a class="home-skip" href="#conteudo">Ir para o conteúdo</a>
     <header class="home-head">
       <div class="home-width home-nav">
-        <a href="/" aria-label="Início do RepoMeridian"><img src="/marca/repomeridian-logo.svg" alt="RepoMeridian" width="184" height="28" /></a>
+        <a href="./index.html" aria-label="Início do RepoMeridian"><img src="./public/marca/repomeridian-logo.svg" alt="RepoMeridian" width="184" height="28" /></a>
         <nav aria-label="Navegação principal">
           <a href="#recursos">Recursos</a>
           <a href="#como-funciona">Como funciona</a>
         </nav>
-        <a class="home-button home-button-outline" href="/workspace.html">Entrar <span aria-hidden="true">↗</span></a>
+        <a class="home-button home-button-outline" href="./workspace.html">Entrar <span aria-hidden="true">↗</span></a>
       </div>
     </header>
     <main id="conteudo">
@@ -33,15 +33,15 @@
           <h1 id="home-title">Um norte para entender <em>o código.</em></h1>
           <p class="hero-desc">Abra um repositório, enxergue suas relações e confira cada uma na fonte. Registre ideias e prepare mudanças sabendo qual commit sustenta a decisão.</p>
           <div class="home-actions">
-            <a class="home-button home-button-primary" href="/workspace.html">Entrar no workspace <span aria-hidden="true">→</span></a>
-            <a class="home-button home-button-text" href="/workspace.html?cadastro=1">Criar conta</a>
+            <a class="home-button home-button-primary" href="./workspace.html">Entrar no workspace <span aria-hidden="true">→</span></a>
+            <a class="home-button home-button-text" href="./workspace.html?cadastro=1">Criar conta</a>
           </div>
           <p class="hero-note">Workspace local <span aria-hidden="true">·</span> Leitura sem chave de IA</p>
         </div>
         <div class="hero-visual">
           <div class="home-brand">
-            <iframe src="/marca/repomeridian-logo-animada.html" title="Abertura da marca RepoMeridian" sandbox="allow-scripts" tabindex="-1"></iframe>
-            <img src="/marca/repomeridian-logo-branco.svg" alt="RepoMeridian" width="360" height="68" />
+            <iframe src="./public/marca/repomeridian-logo-animada.html" title="Abertura da marca RepoMeridian" sandbox="allow-scripts" tabindex="-1"></iframe>
+            <img src="./public/marca/repomeridian-logo-branco.svg" alt="RepoMeridian" width="360" height="68" />
           </div>
           <div class="hero-legend"><span>RepoMeridian</span><span>Da arquitetura à fonte</span></div>
         </div>
@@ -69,17 +69,17 @@
             <li>Arquivo, linhas e link para o commit original.</li>
             <li>Projetos, ideias e rascunhos separados por conta.</li>
           </ul>
-          <a class="home-button home-button-primary" href="/workspace.html?cadastro=1">Criar minha conta <span aria-hidden="true">→</span></a>
+          <a class="home-button home-button-primary" href="./workspace.html?cadastro=1">Criar minha conta <span aria-hidden="true">→</span></a>
         </div>
         <figure>
-          <img src="/docs/images/01-sentinelmcp-fluxo.png" width="1440" height="960" alt="Fluxo analisado do SentinelMCP com rota, handler e a evidência do arquivo ao lado" loading="lazy" />
+          <img src="./docs/images/01-sentinelmcp-fluxo.png" width="1440" height="960" alt="Fluxo analisado do SentinelMCP com rota, handler e a evidência do arquivo ao lado" loading="lazy" />
           <figcaption>Fluxo do SentinelMCP com evidência fixada no commit.</figcaption>
         </figure>
       </section>
     </main>
     <footer class="home-foot"><div class="home-width">
-      <img src="/marca/repomeridian-logo.svg" alt="RepoMeridian" width="148" height="24" />
-      <a href="/workspace.html">Entrar no workspace <span aria-hidden="true">↗</span></a>
+      <img src="./public/marca/repomeridian-logo.svg" alt="RepoMeridian" width="148" height="24" />
+      <a href="./workspace.html">Entrar no workspace <span aria-hidden="true">↗</span></a>
     </div></footer>
   </body>
 </html>

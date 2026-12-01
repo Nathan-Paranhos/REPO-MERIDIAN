@@ -17,6 +17,8 @@ npm run dev
 
 Abra [127.0.0.1:5173](http://127.0.0.1:5173) para ver a página inicial. Clique em **Entrar** e use **Criar conta** para escolher um usuário e uma senha de pelo menos 10 caracteres. O comando inicia a interface Vite e a API local na porta 5098. Use `npm.cmd` no PowerShell se a política de execução bloquear `npm.ps1`.
 
+Você também pode abrir o [index.html](index.html) direto do Explorer para visualizar a página inicial. Para usar **Entrar** ou **Criar conta** por esse arquivo, mantenha `npm run dev` em execução.
+
 Para servir a interface compilada pela própria API, execute os comandos abaixo.
 
 ~~~sh
