@@ -2,10 +2,17 @@
 !package.json
 !package-lock.json
 !server/
+server/**
 !server/*.csproj
 !server/*.cs
 !analyzer/
+analyzer/**
 !analyzer/*.mjs
 !fixtures/
+fixtures/**
 !fixtures/orders/
 !fixtures/orders/**
+**/.env*
+**/*.pem
+**/*.pfx
+**/*.p12
