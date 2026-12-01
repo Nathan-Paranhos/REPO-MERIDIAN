@@ -11,6 +11,18 @@ builder.Services.AddSingleton<ImportStore>();
 builder.Services.AddSingleton<WorkspaceStore>();
 builder.Services.AddScoped<ReviewWorkspace>();
 builder.Services.AddScoped<AiWorkspace>();
+builder.Services.AddSingleton<InternalAi>();
+builder.Services.AddSingleton<GitHubApp>();
+builder.Services.AddScoped<DraftPublisher>();
+builder.Services.AddHttpClient("github-app", client => client.Timeout = TimeSpan.FromSeconds(30))
+    .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+    {
+        AllowAutoRedirect = false, AutomaticDecompression = DecompressionMethods.All, ConnectTimeout = TimeSpan.FromSeconds(8)
+    })
+    .RedactLoggedHeaders(_ => true);
+builder.Services.AddHttpClient("internal-assistant", client => client.Timeout = TimeSpan.FromSeconds(60))
+    .ConfigurePrimaryHttpMessageHandler(services => services.GetRequiredService<InternalAi>().Handler())
+    .RedactLoggedHeaders(_ => true);
 var keyDirectory = Path.GetFullPath(builder.Configuration["Meridian:KeyDirectory"] ??
     Path.Combine(builder.Environment.ContentRootPath, "..", ".local", "keys"));
 if (!OperatingSystem.IsWindows() && !Directory.Exists(keyDirectory))

@@ -2,7 +2,7 @@
 
 Canvas local de arquitetura em modo leitura para repositórios públicos do GitHub. Importe uma branch, navegue por **Fluxo**, **Topologia** ou **Lista** e confira cada relação no arquivo e nas linhas do commit importado. O mapa funciona sem chave de IA e sem chat.
 
-[Arquitetura técnica](docs/arquitetura.md) · [Validação com SentinelMCP e capturas](docs/validacao-sentinelmcp.md)
+[Arquitetura técnica](docs/arquitetura.md) · [GitHub App e mTLS](docs/integracoes.md) · [Validação com SentinelMCP e capturas](docs/validacao-sentinelmcp.md)
 
 ![Fluxo do SentinelMCP com a rota MCP, o handler e as evidências no SHA importado](docs/images/01-sentinelmcp-fluxo.png)
 
@@ -53,11 +53,11 @@ A barra lateral reúne **Arquitetura**, **Ideias**, **Revisão** e **Configuraç
 ## Ideias, IA e edição
 
 - **Ideias** guarda hipóteses no snapshot ativo. Abra **Registrar ideia** nas evidências para levar as fontes junto. Em uma ideia salva, **Preparar proposta** abre a seleção de arquivo.
-- **Configurações** guarda o provedor, o identificador do modelo, o limite de tokens por resposta e a chave de API do projeto. Escolha OpenAI ou Anthropic. A chave persistida fica criptografada no servidor local e aparece mascarada na tela. **Remover chave** desativa as novas consultas destinadas ao projeto.
+- **Configurações** guarda o provedor, o identificador do modelo, o limite de tokens por resposta e a chave de API do projeto. Escolha OpenAI, Anthropic ou um servidor interno com mTLS. A chave de API persistida fica criptografada no servidor local e aparece mascarada na tela.
 - **Arquitetura** oferece **Ver dica** e **Falar com IA** na seleção. Confira o provedor e os trechos escolhidos antes de autorizar o envio. Cada nova consulta exige confirmação.
 - **Revisão** abre o editor por **Nova edição** ou pela ação **Editar cópia** nas evidências. Selecione um arquivo, crie a proposta e aprove o preparo. Salve o rascunho no app, confira o diff e autorize a exportação para baixar o patch do SHA indicado.
 
-O rascunho vive no banco local e a exportação se aplica a um arquivo por proposta. Execução de código importado, publicação de PR, repositórios privados e indexação híbrida ficam fora desta entrega. A leitura do canvas funciona independente da IA.
+Com o GitHub App configurado, **Revisão** também prepara o envio e abre um PR em rascunho após aprovação explícita. O rascunho vive no banco local e a exportação e publicação se aplicam a um arquivo por proposta. A verificação local é estática. A leitura do canvas funciona independente da IA.
 
 ## Testar
 

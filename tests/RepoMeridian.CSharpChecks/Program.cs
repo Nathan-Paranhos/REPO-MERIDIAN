@@ -68,6 +68,8 @@ Require(providerRequest.RequestUri?.Host == "api.openai.com" && providerRequest.
     "Provider destination and authentication");
 Require(UnifiedPatch.Create("src/a.ts", "version a", "version b\n").Contains("\\ No newline at end of file"), "No-newline patch");
 Console.WriteLine("Workspace checks passed. Provider adapters, citation validation and patch format.");
+await PublicationChecks.Run();
+await InternalAiChecks.Run();
 
 static void Require(bool condition, string description)
 {

@@ -67,6 +67,9 @@ O diagrama limita o recorte visual a 16 nós. O campo **Filtrar mapa** localiza 
 | `GET`, `PUT /api/workspace/snapshots/{id}/proposals/{proposal}` | Abre proposta ou executa a transição de preparo, edição ou aprovação |
 | `GET /api/workspace/snapshots/{id}/proposals/{proposal}/patch?hash={hash}` | Baixa o patch autorizado. Um hash diferente ou aprovação ausente retorna HTTP 403 |
 | `POST /api/workspace/snapshots/{id}/assist` | Usa o provedor configurado para consultar as evidências explicitamente autorizadas |
+| `GET /api/workspace/snapshots/{id}/github` | Mostra se há configuração local do GitHub App para este projeto |
+| `POST /api/workspace/snapshots/{id}/proposals/{proposal}/publication/plan` | Faz a pré-verificação de publicação com token sem escrita |
+| `POST /api/workspace/snapshots/{id}/proposals/{proposal}/publication` | Confirma a revisão do diff, verifica o destino e publica o PR em rascunho |
 
 ~~~http
 POST /api/imports HTTP/1.1
@@ -97,4 +100,4 @@ As configurações usam ASP.NET Data Protection. A chave de API fica protegida n
 
 A assistência aceita até seis referências do mesmo snapshot por consulta, com revisão da configuração e consentimento explícito. A conversa pode reenviar até quatro interações exibidas na sessão. A seleção de outras fontes reinicia o contexto. A resposta usa um esquema único e só pode citar referências presentes na requisição. O registro local de uma consulta concluída guarda metadados, incluindo provedor, modelo e IDs de evidência. As adaptações usam [OpenAI Responses](https://developers.openai.com/api/reference/resources/responses/methods/create) e [Anthropic Messages](https://platform.claude.com/docs/en/api/messages).
 
-O workspace é local e de operador único. Autenticação multiusuário, integração privada com GitHub, execução de testes do repositório importado e publicação de PR são etapas separadas.
+O workspace é local e de operador único. O GitHub App limita a publicação ao repositório autorizado no servidor e validado na instalação. A preparação e a publicação são autorizações distintas por proposta. Veja as configurações e limites em [Integrações do workspace](integracoes.md).

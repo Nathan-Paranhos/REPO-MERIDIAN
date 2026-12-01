@@ -40,7 +40,7 @@ internal sealed class ImportWorker(ImportStore store, SourceReader source, IWebH
                 job = job with { Stage = progress.Stage, Sha = progress.Sha, Done = progress.Done, Total = progress.Total };
                 await store.Update(job, ct);
             }, ct);
-            var result = await Analyze(revision.Files.Where(file => file.Language != "csharp").ToArray(), ct);
+            var result = await Analyze(environment, revision.Files.Where(file => file.Language != "csharp").ToArray(), ct);
             if (revision.Files.Any(file => file.Language == "csharp"))
                 result = CSharpAnalyzer.Merge(revision.Files, result, ct);
             job = job with { Stage = "validate" };
@@ -64,7 +64,7 @@ internal sealed class ImportWorker(ImportStore store, SourceReader source, IWebH
         await store.Finish(job, snapshot, stoppingToken);
     }
 
-    private async Task<Analysis> Analyze(SourceFile[] files, CancellationToken ct)
+    internal static async Task<Analysis> Analyze(IWebHostEnvironment environment, SourceFile[] files, CancellationToken ct)
     {
         var worker = Path.GetFullPath(Path.Combine(environment.ContentRootPath, "..", "analyzer", "worker.mjs"));
         if (!File.Exists(worker)) worker = Path.Combine(AppContext.BaseDirectory, "analyzer", "worker.mjs");

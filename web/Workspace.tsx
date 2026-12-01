@@ -1,21 +1,30 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { ArrowRight, Download, FileCode2, GitCommitHorizontal, Lightbulb, LockKeyhole, Pencil, Plus, Save, ShieldCheck, Sparkles } from 'lucide-react';
+import { ArrowRight, Download, ExternalLink, FileCode2, GitCommitHorizontal, GitPullRequest, Lightbulb, LockKeyhole, Pencil, Plus, Save, ShieldCheck, Sparkles } from 'lucide-react';
 import { api, linesLabel, message, type Snapshot } from './model';
 
 export type AiProfile = {
-  revision: number; scope: string; provider: 'openai' | 'anthropic'; model: string;
+  revision: number; scope: string; provider: 'openai' | 'anthropic' | 'internal'; model: string;
   enabled: boolean; maxOutputTokens: number; keyConfigured: boolean; destination: string;
+  internalConfigured: boolean; internalDestination: string | null;
 };
 export type IdeaDraft = { title: string; hypothesis: string; keep: string; test: string; evidenceIds: string[] };
 type Idea = IdeaDraft & { createdAt: string };
 type RecordOf<T> = { id: string; revision: number; value: T };
 type Proposal = {
   title: string; evidenceId: string; path: string; blobSha: string; ideaId: string | null;
-  stage: 'proposed' | 'editing' | 'review' | 'export-approved'; content: string | null; diffHash: string | null;
+  stage: 'proposed' | 'editing' | 'review' | 'export-approved' | 'publishing' | 'publish-failed' | 'published';
+  content: string | null; diffHash: string | null;
+  publication?: { branch: string; authorizedAt: string; leaseUntil: string | null; exportApproved: boolean;
+    pullRequestUrl: string | null; lastError: string | null; testReport?: string | null; reason?: string | null } | null;
 };
 type ProposalDetail = RecordOf<Proposal> & { diff: string };
 export type ReviewSeed = { evidenceId?: string; ideaId?: string; title?: string };
 type Answer = { answer: string; reason: string | null; keep: string | null; test: string | null; evidenceIds: string[] };
+type GitHubState = { configured: boolean; repository: string; reason: string | null };
+type DraftPlan = {
+  revision: number; diffHash: string; repository: string; baseBranch: string; baseSha: string;
+  branch: string; path: string; title: string; validation: string; existingUrl: string | null; requiresTestReport: boolean;
+};
 
 const project = (snapshot: Snapshot) => '/workspace/snapshots/' + snapshot.id;
 const aiPath = (snapshot: Snapshot | null) => '/workspace/ai' + (snapshot ? '?snapshot=' + snapshot.id : '');
@@ -23,17 +32,26 @@ const json = (method: 'POST' | 'PUT', body: unknown): RequestInit => ({
   method, headers: { 'Content-Type': 'application/json', 'X-RepoMeridian': '1' }, body: JSON.stringify(body),
 });
 const blankIdea: IdeaDraft = { title: '', hypothesis: '', keep: '', test: '', evidenceIds: [] };
-const providerName = { openai: 'OpenAI', anthropic: 'Anthropic' };
+const providerName = { openai: 'OpenAI', anthropic: 'Anthropic', internal: 'Servidor interno (mTLS)' };
+const aiReady = (profile: AiProfile) => profile.enabled && (profile.provider === 'internal' ? profile.internalConfigured : profile.keyConfigured);
 const stages: Record<Proposal['stage'], string> = {
   proposed: 'Aguardando preparo', editing: 'Em edição', review: 'Em revisão', 'export-approved': 'Exportação autorizada',
+  publishing: 'Publicação em andamento', 'publish-failed': 'Publicação precisa ser verificada', published: 'PR registrado no GitHub',
 };
 
 export function WorkspaceNotice({ children }: { children: React.ReactNode }) {
+  const reference = typeof children === 'string' ? /https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+/.exec(children) : null;
+  if (typeof children === 'string' && reference) {
+    const url = reference[0];
+    return <p className="workspace-alert" role="alert">{children.slice(0, reference.index)}
+      <a href={url} target="_blank" rel="noreferrer">{url}</a>{children.slice(reference.index + url.length)}</p>;
+  }
   return <p className="workspace-alert" role="alert">{children}</p>;
 }
 
 export function AiSettings({ snapshot }: { snapshot: Snapshot | null }) {
   const [profile, setProfile] = useState<AiProfile | null>(null);
+  const [github, setGitHub] = useState<GitHubState | null>(null);
   const [key, setKey] = useState('');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -50,6 +68,8 @@ export function AiSettings({ snapshot }: { snapshot: Snapshot | null }) {
       setProfile(value); setProvider(value.provider); setModel(value.model);
       setEnabled(value.enabled); setLimit(value.maxOutputTokens);
     }).catch(failure => { if (!controller.signal.aborted) setError(message(failure)); });
+    api<GitHubState>(project(snapshot) + '/github', { signal: controller.signal }).then(setGitHub)
+      .catch(failure => { if (!controller.signal.aborted) setError(message(failure)); });
     return () => controller.abort();
   }, [path, snapshot]);
 
@@ -81,10 +101,17 @@ export function AiSettings({ snapshot }: { snapshot: Snapshot | null }) {
         <label>Provedor<select aria-label="Provedor" value={provider} onChange={event => {
           const next = event.target.value as AiProfile['provider'];
           setProvider(next); setModel(next === profile.provider ? profile.model : ''); setKey('');
-        }}><option value="openai">OpenAI</option><option value="anthropic">Anthropic</option></select></label>
+        }}><option value="openai">OpenAI</option><option value="anthropic">Anthropic</option>
+          <option value="internal">Servidor interno (mTLS)</option></select></label>
+        {provider === 'internal' && <div className="work-item" aria-label="Certificado cliente">
+          <strong>{profile.internalConfigured ? 'Certificado cliente disponível' : 'Certificado cliente pendente'}</strong>
+          <p>{profile.internalDestination ? <code>{profile.internalDestination}</code> : 'Configure o endpoint HTTPS e o certificado PFX no servidor.'}</p>
+          <a href="https://github.com/Nathan-Paranhos/REPO-MERIDIAN/blob/main/docs/integracoes.md#provedor-interno-com-mtls"
+            target="_blank" rel="noreferrer">Como configurar mTLS <ExternalLink size={12} aria-hidden="true" /></a>
+        </div>}
         <label>Modelo<input value={model} maxLength={120} onChange={event => setModel(event.target.value)}
           placeholder="Identificador no provedor" required={enabled} spellCheck={false} /></label>
-        <label>Chave de API<input type="password" value={key} maxLength={500} autoComplete="new-password"
+        <label>{provider === 'internal' ? 'Chave de API opcional' : 'Chave de API'}<input type="password" value={key} maxLength={500} autoComplete="new-password"
           placeholder={profile.keyConfigured && profile.provider === provider ? '••••••••  Chave cadastrada' : 'Cole sua chave de API'}
           onChange={event => setKey(event.target.value)} /></label>
         <label>Limite por resposta<input type="number" min={128} max={2048} step={1} value={Number.isNaN(limit) ? '' : limit} required
@@ -92,7 +119,7 @@ export function AiSettings({ snapshot }: { snapshot: Snapshot | null }) {
         <label className="work-check"><input type="checkbox" checked={enabled} onChange={event => setEnabled(event.target.checked)} />
           Habilitar dicas e conversa neste projeto</label>
         <div className="work-actions"><button className="primary work-button" type="submit"><Save size={15} /> Salvar configurações</button>
-          {profile.keyConfigured && <button className="small" type="button" onClick={() => void save(true)}>Remover chave</button>}</div>
+          {profile.keyConfigured && profile.provider === provider && <button className="small" type="button" onClick={() => void save(true)}>Remover chave</button>}</div>
       </fieldset>}
       {notice && <p role="status" className="work-notice">{notice}</p>}
     </form>
@@ -102,6 +129,13 @@ export function AiSettings({ snapshot }: { snapshot: Snapshot | null }) {
       {snapshot ? <dl className="work-meta"><dt>Projeto</dt><dd>{snapshot.repository}</dd><dt>Origem</dt>
         <dd>{snapshot.url ? <a href={snapshot.url} target="_blank" rel="noreferrer">Repositório público no GitHub</a> : 'Demonstração local'}</dd></dl> :
         <p>Abra um snapshot para configurar a IA do projeto que você quer consultar.</p>}
+      <div className="work-item">
+        <h3>GitHub App para publicação</h3>
+        <p>{github?.configured ? 'App configurado para este repositório. A instalação é conferida na preparação do PR.' :
+          github?.reason ?? 'Consultando configuração…'}</p>
+        <a href="https://github.com/Nathan-Paranhos/REPO-MERIDIAN/blob/main/docs/integracoes.md#github-app"
+          target="_blank" rel="noreferrer">Como configurar o GitHub App <ExternalLink size={12} aria-hidden="true" /></a>
+      </div>
     </aside>
   </div>;
 }
@@ -128,7 +162,7 @@ export function AssistPanel({ snapshot, ids, onIdea, onSettings }: {
     setBusy(true); setError('');
     try {
       const response = await api<Answer>(project(snapshot) + '/assist', json('POST', {
-        mode, question, evidenceIds: chosen, consent: true, profileRevision: profile.revision,
+        mode, question, evidenceIds: chosen, consent: true, profileRevision: profile.revision, destination: profile.destination,
         history: mode === 'chat' ? turns.slice(-4).map(turn => ({
           question: turn.question, answer: turn.response.answer.slice(0, 2000),
         })) : [],
@@ -148,8 +182,8 @@ export function AssistPanel({ snapshot, ids, onIdea, onSettings }: {
       <h3>{mode === 'tip' ? 'Dica sobre a seleção' : 'Pergunta sobre a seleção'}</h3>
       {error && <WorkspaceNotice>{error}</WorkspaceNotice>}
       {!profile && !error && <p role="status">Consultando configuração…</p>}
-      {profile && (!profile.enabled || !profile.keyConfigured) && <button className="small" type="button" onClick={onSettings}>Configurar IA deste projeto</button>}
-      {profile?.enabled && profile.keyConfigured && <>
+      {profile && !aiReady(profile) && <button className="small" type="button" onClick={onSettings}>Configurar IA deste projeto</button>}
+      {profile && aiReady(profile) && <>
         <p><strong>{providerName[profile.provider]} · {profile.model}</strong><br />
           <code>{profile.destination}</code><br />{snapshot.repository} · <code>{snapshot.sha.slice(0, 9)}</code></p>
         {mode === 'chat' && !!turns.length && <details><summary>Histórico que acompanha a próxima pergunta</summary>
@@ -328,7 +362,7 @@ export function ReviewPanel({ snapshot, seed }: { snapshot: Snapshot | null; see
             <button className="primary work-button" disabled={busy} type="button" onClick={() => change('review')}>Revisar alterações</button>
           </div>
         </>}
-        {(selected.value.stage === 'review' || selected.value.stage === 'export-approved') && <>
+        {selected.value.diffHash && <>
           <h3>Diff da proposta</h3>
           <div className="review-diff" tabIndex={0} aria-label="Diff da proposta">
             <pre>{selected.diff.split('\n').map((line, index) => <span key={index}
@@ -337,15 +371,97 @@ export function ReviewPanel({ snapshot, seed }: { snapshot: Snapshot | null; see
           <dl className="work-meta"><dt>Hash do diff</dt><dd><code>{selected.value.diffHash}</code></dd>
             <dt>Testes do repositório</dt><dd>Não executados</dd></dl>
           <div className="work-actions">
-            <button className="small" disabled={busy} type="button" onClick={() => change('reopen')}>Voltar ao editor</button>
+            {(selected.value.stage === 'review' || selected.value.stage === 'export-approved') &&
+              <button className="small" disabled={busy} type="button" onClick={() => change('reopen')}>Voltar ao editor</button>}
             {selected.value.stage === 'review' ? <button className="primary work-button" type="button" disabled={busy}
               onClick={() => change('approve-export')}><LockKeyhole size={15} /> Autorizar exportação</button> :
+              (selected.value.stage === 'export-approved' || selected.value.publication?.exportApproved) &&
               <a className="primary work-button" href={'/api' + endpoint + '/' + selected.id + '/patch?hash=' + selected.value.diffHash}>
                 <Download size={15} /> Baixar patch</a>}
           </div>
+          <PublicationPanel key={selected.id + ':' + selected.revision} snapshot={snapshot} selected={selected}
+            onUpdate={load} onBusy={setBusy} disabled={busy} />
         </>}
       </>}
       {notice && <p role="status" className="work-notice">{notice}</p>}
     </section>
   </div>;
+}
+
+function PublicationPanel({ snapshot, selected, onUpdate, onBusy, disabled }: {
+  snapshot: Snapshot; selected: ProposalDetail; onUpdate: (next: ProposalDetail) => void;
+  onBusy: (busy: boolean) => void; disabled: boolean;
+}) {
+  const [github, setGitHub] = useState<GitHubState | null>(null);
+  const [plan, setPlan] = useState<DraftPlan | null>(null);
+  const [accepted, setAccepted] = useState(false);
+  const [testReport, setTestReport] = useState(selected.value.publication?.testReport ?? '');
+  const [reason, setReason] = useState(selected.value.publication?.reason ?? '');
+  const [error, setError] = useState('');
+  const path = project(snapshot) + '/proposals/' + selected.id;
+  const publication = selected.value.publication;
+  useEffect(() => {
+    if (snapshot.mode !== 'github') return;
+    const controller = new AbortController();
+    api<GitHubState>(project(snapshot) + '/github', { signal: controller.signal }).then(setGitHub)
+      .catch(failure => { if (!controller.signal.aborted) setError(message(failure)); });
+    return () => controller.abort();
+  }, [snapshot]);
+  if (snapshot.mode !== 'github') return null;
+  async function prepare() {
+    onBusy(true); setError(''); setAccepted(false); setPlan(null);
+    try { setPlan(await api<DraftPlan>(path + '/publication/plan', json('POST', {}))); }
+    catch (failure) { setError(message(failure)); }
+    finally { onBusy(false); }
+  }
+  async function publish(event: FormEvent) {
+    event.preventDefault();
+    if (!plan || !accepted || disabled) return;
+    onBusy(true); setError('');
+    try {
+      onUpdate(await api<ProposalDetail>(path + '/publication', json('POST', {
+        revision: plan.revision, diffHash: plan.diffHash, validation: plan.validation, authorized: true, testReport, reason,
+      })));
+    } catch (failure) {
+      setError(message(failure)); setAccepted(false); setPlan(null);
+      const latest = await api<ProposalDetail>(path).catch(() => null);
+      if (latest && latest.revision !== selected.revision) onUpdate(latest);
+    } finally { onBusy(false); }
+  }
+  return <section className="work-form publication-panel" aria-label="Publicação no GitHub">
+    <h3>PR em rascunho</h3>
+    {publication?.pullRequestUrl ? <a className="small" href={publication.pullRequestUrl} target="_blank" rel="noreferrer">
+      <GitPullRequest size={15} /> Abrir PR no GitHub</a> : <>
+      {error && <WorkspaceNotice>{error}</WorkspaceNotice>}
+      {publication?.lastError && !error && <WorkspaceNotice>{publication.lastError}</WorkspaceNotice>}
+      {github && !github.configured && <p>{github.reason}</p>}
+      {github?.configured && <button className="small" type="button" disabled={disabled} onClick={() => void prepare()}>
+        <GitPullRequest size={15} /> Verificar publicação</button>}
+      {plan && <form className="work-form" onSubmit={publish}>
+        <dl className="work-meta">
+          <dt>Destino</dt><dd>{plan.repository} · <code>{plan.baseBranch}</code></dd>
+          <dt>SHA-base</dt><dd><code>{plan.baseSha}</code></dd>
+          <dt>Branch</dt><dd><code>{plan.branch}</code></dd>
+          <dt>Título</dt><dd>{plan.title}</dd>
+          <dt>Arquivo</dt><dd><code>{plan.path}</code></dd>
+          <dt>Validação</dt><dd>{plan.validation}</dd>
+        </dl>
+        {plan.existingUrl && <a href={plan.existingUrl} target="_blank" rel="noreferrer">PR já localizado no GitHub</a>}
+        <label>Motivo da publicação<textarea rows={2} required maxLength={1500} value={reason} onChange={event => {
+          setReason(event.target.value); setAccepted(false);
+        }} /></label>
+        {plan.requiresTestReport && <label>Testes executados e resultados
+          <textarea rows={3} required maxLength={1500} value={testReport} onChange={event => {
+            setTestReport(event.target.value); setAccepted(false);
+          }} />
+        </label>}
+        <p>O GitHub pode executar o CI da branch conforme a configuração do repositório.</p>
+        <label className="work-check"><input type="checkbox" checked={accepted} onChange={event => setAccepted(event.target.checked)} />
+          Sou responsável pela alteração ou tenho autorização e aprovo o envio deste diff ao GitHub.</label>
+        <button type="submit" className="primary work-button"
+          disabled={!accepted || disabled || !reason.trim() || plan.requiresTestReport && !testReport.trim()}>
+          {plan.existingUrl ? 'Registrar PR existente' : 'Autorizar e abrir PR em rascunho'}</button>
+      </form>}
+    </>}
+  </section>;
 }

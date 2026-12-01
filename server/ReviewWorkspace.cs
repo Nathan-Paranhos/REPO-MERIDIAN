@@ -8,7 +8,7 @@ internal sealed record Idea(string Title, string Hypothesis, string Keep, string
 internal sealed record ProposalInput(string? Title, string? EvidenceId, string? IdeaId);
 internal sealed record ProposalCommand(string? Action, long Revision, string? Content, string? DiffHash);
 internal sealed record Proposal(string Title, string EvidenceId, string Path, string BlobSha, string? IdeaId, string Stage,
-    string? Original = null, string? Content = null, string? DiffHash = null);
+    string? Original = null, string? Content = null, string? DiffHash = null, DraftPublication? Publication = null);
 
 internal sealed class ReviewWorkspace(WorkspaceStore records, SourceReader source)
 {

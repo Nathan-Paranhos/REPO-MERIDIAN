@@ -5,3 +5,8 @@ obj/
 .local/
 *.user
 TestResults/
+*.pem
+*.pfx
+*.p12
+.env
+.env.local

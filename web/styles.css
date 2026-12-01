@@ -401,6 +401,8 @@ h1 { font-size: clamp(2rem, 3.45vw, 3.32rem); line-height: 1.04; letter-spacing:
 .assist-answer { display: grid; gap: 7px; background: var(--soft); padding: 8px; border-radius: 7px; overflow-wrap: anywhere; }
 .assist-answer ul { padding-inline-start: 16px; }
 .assist-panel code { overflow-wrap: anywhere; }
+.publication-panel { border-top: 1px solid var(--line); padding-top: 13px; }
+.publication-panel > .small { justify-self: start; }
 
 @media (max-width: 925px) { .workspace-grid, .review-grid { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 760px) {
